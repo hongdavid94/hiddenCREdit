@@ -1,7 +1,7 @@
 Package: hiddenCREdit
 Type: Package
 Title: Hidden CRE States for caQTL Fine-Mapping with a TF-Informed Prior
-Version: 1.0.0
+Version: 1.0.1
 Authors@R: c(
     person("David", "Hong", role = c("aut", "cre"), email = "shong852@bu.edu"))
 Description: Fine-maps chromatin-accessibility QTL (caQTL) summary statistics of

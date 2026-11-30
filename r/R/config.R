@@ -74,6 +74,10 @@ CFG_DEFAULTS <- list(
   label_sources = list(),        # module 4: CRE -> label tables + collapse maps (see register_label_source)
   models = list(),               # several models in one run (e.g. hidden / encode / kosoy); see read_config(model =)
   outputs = list(split = "primary",
+                 models = "all",            # outputs step without --model: these models, where a finished fit exists
+                 # step "handover": one SNP x peak file over all held-out folds (write_handover(); docs/outputs.md)
+                 handover = list(dir = "handover", file = "snp_peak_betas.tsv.gz", base_split = "auto", main_model = "none",
+                                 strong_post_z = 3, strong_pip = 0.5, top_n = 200),
                  theta_bootstrap = FALSE,   # TODO: 5-Mb block bootstrap of theta (not implemented; theta_bootstrap_todo())
                  # the standard fine-map WITHOUT the TF prior for the SNP-peak table: SuSiE-RSS on the same z, LD, n and
                  # windows (model name "finemap"; set finemap: false to skip)

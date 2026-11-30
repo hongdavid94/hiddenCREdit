@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hiddenCREdit"
-version = "1.0.0"
+version = "1.0.1"
 description = "Hidden CRE states for caQTL fine-mapping with a TF-informed prior (Python version of the R package hiddenCREdit)"
 readme = "README.md"
 license = "MIT"

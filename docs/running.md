@@ -9,13 +9,42 @@
 |---|---|---|
 | 1 | `r/scripts/01_motif.R` | OPTIONAL pre-step: the motif scan is Python (`python -m hiddencredit.scanner.motif_scan`, `pip install hiddenCREdit[scan]`; hours, 8 cores). The R pipeline itself needs no Python: it starts from the scan outputs or from a hit table + motif → TF-group map (`motif.method: hits_map`) |
 | 2 | `r/scripts/02_ld.R --step prepare,null,calibrate,summarize` (pure R; the null-test extraction is `ld_null_extract()`) | Choose the LD option (null far-peak calibration); genotypes via plink2 |
-| 3–6 | `r/scripts/run_models.R --steps windows` · `--steps fit --model <m>` · `--steps outputs` | One window file; one fit per model of the config; the module-6 tables (`r/inst/scc/run_models.qsub`) |
+| 3–6 | `r/scripts/run_models.R --steps windows` · `--steps fit --model <m> --split ho_<chr>` · `--steps outputs --split ho_<chr>` (or `heldout` = every fold) · `--steps handover` | One window file; one fit per model of the config; the module-6 tables per fold; the hand-over SNP × peak file (`r/inst/scc/run_models.qsub`; everything: `r/inst/scc/run_main.sh`) |
 | held-out | `r/scripts/run_heldout.R --steps fit --task <i>` (array, `r/inst/scc/run_heldout.qsub`), then `--steps outputs` | One fit per model (none, encode, kosoy, semisup6, hidden6) × held-out chromosome (chr22, chr16, chr11, chr6, chr1) → `heldout_results.tsv` |
 | single fits | `r/scripts/03_windows.R`, `r/scripts/04_cre.R`, `05_fit.R` (`--tasks <task file>`), `05b_summarize.R`, `06_benchmark.R` | One config at a time, the held-out comparisons and the baselines |
 
 **Expected compute** (measured on the main run, 8 cores, one held-out fold): a `none` fit 1.8–2.3 h; a label fit (encode, kosoy) 3.4–4.6 h; a hidden-state fit (semisup6, K = 6) about 28 h. The 5-fold held-out comparison of none / encode / kosoy is 15 fits, about 50 wall-clock hours if run one after another.
 
 Every fit folder keeps `config_used.yaml` and `config_resolved.yaml`, so each result records how it was made.
+
+## Reproduce the main run (one launcher)
+
+`r/inst/scc/run_main.sh` submits the whole main run as SGE jobs in dependency order and makes every output the project uses. It is an example for the BU SCC (edit `-P`, `-o` and the paths in `r/inst/scc/*.qsub` for another account).
+
+```bash
+DRY=1 bash r/inst/scc/run_main.sh                               # print the qsub commands first
+bash r/inst/scc/run_main.sh                                     # windows -> fits -> SuSiE -> fold tables -> held-out -> hand-over
+STAGES=outputs,heldout,handover bash r/inst/scc/run_main.sh     # tables only, from the fits already on disk (~20 min)
+```
+
+| Stage | Jobs (names follow `<TAG>_<ENG>_CRE-<model>_fold-<chr>_s<seed>`) | Output |
+|---|---|---|
+| `windows` | `main_modelv1_windows` (8 cores) | `<work>/windows_<id>.rds` |
+| `fit` | one per model × fold × seed; defaults reproduce the main run: none / encode / kosoy on chr22, chr16, chr11, chr6, chr1; semisup6 seeds 1, 2 on chr22, chr16 (waits for encode of its fold) | `<fits>/main_models_<model>_ho_<chr>_seed<s>/` |
+| `susie` | `main_modelv1_CRE-finemap_fold-chr22_s1` (8 cores, minutes) | `<fits>/main_models_finemap_ho_chr22_seed1/` (serves every fold) |
+| `outputs` | `main_modelv1_fold-<chr>_outputs` (1 core, 32 GB, 10–15 min each) | `<table>/main_models/ho_<chr>/` |
+| `heldout` | `main_modelv1_heldout-results` | `<table>/main_models/heldout_results.tsv` |
+| `handover` | `main_modelv1_handover` (1 core, 32 GB) | `<table>/main_models/handover_wtc11/` |
+
+Settings (environment): `STAGES`, `FOLDS`, `MODELS`, `SEEDS_<model>`, `FOLDS_<model>`, `DEPENDS`, `TAG`, `ENG`, `AFTER`, `CONFIG`, `PATHS` (see the script header). `hidden6` is not in the default `MODELS`: it needs a start screen first (`hidden6screen`, seeds 1–5, 40 iterations; then the full fit from the best seed), about 465 core-hours per fold.
+
+The same without SGE, one step at a time:
+```bash
+Rscript r/scripts/run_models.R --config config/run_main_models.yaml --paths <paths.yaml> --steps fit --model encode --split ho_chr22
+Rscript r/scripts/run_models.R --config ... --steps fit --model finemap --split ho_chr22
+Rscript r/scripts/run_models.R --config ... --steps outputs,handover --split heldout     # every fold's tables, then the hand-over
+Rscript r/scripts/run_heldout.R --config ... --steps outputs                               # heldout_results.tsv
+```
 
 ## The same in Python
 

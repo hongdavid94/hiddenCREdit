@@ -39,22 +39,57 @@ def finemap_config(config, paths_file=None, overrides=None):
 def run_models(config, models=None, steps=("windows", "fit", "outputs"), split="primary", seeds=(1,), smoke=False,
                paths_file=None, overrides=None, cores=1):
     from .pipeline import run_fit
-    fit_fm = models is None or "finemap" in models
-    cfgs = model_configs(config, [m for m in (models or []) if m != "finemap"] or None, paths_file, overrides)
-    cfg_fm = finemap_config(config, paths_file, overrides)
-    first = next(iter(cfgs.values()))
-    if "windows" in steps:
-        save_windows(build_windows(first), first)
-    if "fit" in steps:
-        if not (models is not None and list(models) == ["finemap"]):
-            for m, c in cfgs.items():
-                for s in seeds:
-                    run_fit(c, split, s, smoke=smoke, posteriors=True, cores=cores)
-        if fit_fm and cfg_fm is not None:
-            run_fit(cfg_fm, split, 1, smoke=smoke, posteriors=True, cores=cores)
-    if "outputs" in steps:
-        write_model_outputs(cfgs, split=split, smoke=smoke, finemap_cfg=cfg_fm)
+    steps = list(steps)
+    if split == "heldout":                                  # [2026-11-30] every held-out fold in turn
+        chrs = [str(c) for c in read_config(config, paths_file, overrides)["heldout"]["chrs"]]
+        if "windows" in steps:
+            run_models(config, models, ["windows"], "ho_" + chrs[0], seeds, smoke, paths_file, overrides, cores)
+        fs = [x for x in steps if x in ("fit", "outputs")]
+        if fs:
+            for ch in chrs:
+                run_models(config, models, fs, "ho_" + ch, seeds, smoke, paths_file, overrides, cores)
+        if "handover" in steps:
+            write_handover(config, paths_file, overrides, smoke)
+        return None
+    cfgs = None
+    if any(x in steps for x in ("windows", "fit", "outputs")):
+        if steps == ["outputs"] and models is None:
+            models = fitted_models(config, split, smoke, paths_file, overrides)
+        fit_fm = models is None or "finemap" in models
+        cfgs = model_configs(config, [m for m in (models or []) if m != "finemap"] or None, paths_file, overrides)
+        cfg_fm = finemap_config(config, paths_file, overrides)
+        first = next(iter(cfgs.values()))
+        if "windows" in steps:
+            save_windows(build_windows(first), first)
+        if "fit" in steps:
+            if not (models is not None and list(models) == ["finemap"]):
+                for m, c in cfgs.items():
+                    for s in seeds:
+                        run_fit(c, split, s, smoke=smoke, posteriors=True, cores=cores)
+            if fit_fm and cfg_fm is not None:
+                run_fit(cfg_fm, split, 1, smoke=smoke, posteriors=True, cores=cores)
+        if "outputs" in steps:
+            write_model_outputs(cfgs, split=split, smoke=smoke, finemap_cfg=cfg_fm)
+    if "handover" in steps:
+        write_handover(config, paths_file, overrides, smoke)
     return cfgs
+
+
+def fitted_models(config, split, smoke=False, paths_file=None, overrides=None):
+    """[2026-11-30] the models of outputs.models ("all" = the config's models plus the held-out baseline "none", first) that
+    have a finished fit on this split; the outputs step uses these when no --model is given"""
+    base = read_config(config, paths_file, overrides)
+    want = base["outputs"].get("models", "all")
+    want = [want] if isinstance(want, str) else [str(m) for m in (want or [])]
+    if not want or want == ["all"]:
+        want = ["none"] + [m for m in base["model_names"] if m != "none"]
+    have = [m for m in want if best_fit_dir(read_config(config, paths_file, overrides, model=m), split, smoke) is not None]
+    if not have:
+        raise ValueError(f"no finished fit on split {split} for any of: " + ", ".join(want))
+    miss = [m for m in want if m not in have]
+    if miss:
+        print(f"outputs on {split}: no finished fit for " + ", ".join(miss) + " (left out)")
+    return have
 
 
 def best_fit_dir(cfg, split, smoke=False):
@@ -260,6 +295,60 @@ def hidden_state_tables(model, par, cs, ann, cre):
                 map=pd.DataFrame(dict(peak=cs["peak"], state_hidden=mapv, p_state_hidden=Pm[np.arange(len(Pm)), mapv])))
 
 
+# ---- (b2) label-seeded hidden states: which CREs changed group ---------------------------------------------------
+def membership_tables(model, cfg, par, cs, ann, pl=None):
+    """Per CRE of a label-seeded hidden-state model (states.starts[i].prior_labels, e.g. semisup6): its label, the state
+    seeded by that label, and the state the fit put it in. None if the model has no seeded states."""
+    src = cfg["states"].get("label_source"); st = cfg["states"].get("starts") or []
+    if src is None or not st:
+        return None
+    sn = list(par["state_names"]); seed_of = {}
+    for i, x in enumerate(st):
+        for l in (x.get("prior_labels") or []):
+            if i < len(sn):
+                seed_of[str(l)] = sn[i]
+    if not seed_of:
+        return None
+    pc = [f"p_state{k}" for k in range(len(sn) + 1)]
+    if not all(c in cs.columns for c in pc):
+        return None
+    if "label" in cs.columns:
+        lab = cs["label"].astype(object).where(cs["label"].notna(), None).tolist()
+    else:
+        am = dict(zip(ann["peak"].astype(str), ann[f"label_{src}"]))
+        lab = [am.get(p) for p in cs["peak"].astype(str)]
+    init = (cfg["states"].get("init_from") or {}).get("model") if isinstance(cfg["states"].get("init_from"), dict) else None
+    o = pd.DataFrame(dict(peak_id=cs["peak"].to_numpy(), chrom=cs["chrom"].to_numpy(), split=cs["split"].to_numpy()))
+    o[f"label_{src}"] = lab
+    seed = [seed_of.get(l) if l is not None else None for l in lab]
+    o["label_seed_state"] = pd.Series(seed, dtype=object)
+    if init is not None and pl is not None and f"p_local_{init}" in pl.columns:
+        pm = dict(zip(pl["peak"], pl[f"p_local_{init}"]))
+        o[f"{init}_p_local"] = [pm.get(p, np.nan) for p in cs["peak"]]
+    P = cs[pc].to_numpy(float); nm = ["null"] + sn
+    for k in range(len(pc)):
+        o[f"{model}_p_{nm[k]}"] = P[:, k]
+    nn = P[:, 1:]; il = nn.argmax(1)
+    o[f"{model}_p_local"] = 1 - P[:, 0]
+    o[f"{model}_state_if_local"] = [sn[i] for i in il]
+    o[f"{model}_p_that_state_given_local"] = [round(v, 4) for v in nn[np.arange(len(il)), il] / nn.sum(1)]
+    o[f"{model}_map_state"] = [nm[i] for i in P.argmax(1)]
+    sil = o[f"{model}_state_if_local"].tolist()
+    o["membership"] = ["no seed state" if d is None else ("same as label" if a == d else "changed") for a, d in zip(sil, seed)]
+    rows = []
+    for name, which in ((f"all CREs (state if local)", "all"), (f"CREs with {model} p_local >= 0.5", "local")):
+        x = o if which == "all" else o[o[f"{model}_p_local"] >= 0.5]
+        L = x[f"label_{src}"].tolist(); S = x[f"{model}_state_if_local"].tolist()
+        labs = sorted({l for l in L if l is not None}); sts = sorted(set(S))
+        for l in labs:
+            tot = sum(1 for v in L if v == l)
+            for k in sts:
+                n = sum(1 for v, w in zip(L, S) if v == l and w == k)
+                rows.append({"subset": name, f"label_{src}": l, "seed_state": seed_of.get(l), f"{model}_state": k, "n": n,
+                             "row_pct": round(100 * n / tot, 1)})
+    return dict(source=src, per_cre=o, summary=pd.DataFrame(rows))
+
+
 # ---- (c) the SNP-peak table ------------------------------------------------------------------------------------
 def snp_peak_columns(models=("hidden", "encode", "kosoy")):
     out = ["snp_id", "peak_id", "peak_region", "snp_key", "dist_to_peak_centre", "snp_type", "tf_group", "motif_id", "delta",
@@ -324,7 +413,7 @@ def write_model_outputs(cfgs, split="primary", smoke=False, finemap_cfg=None):
     ann = cre_annotation(c1, cre)
     te_all = in_test(cre["chrom"], cre["centre"], c1["split"][split])
     tr_peaks = list(cre["peak"][~te_all])
-    eff, cs_all, po_all, hid = [], {}, {}, None
+    eff, cs_all, po_all, hid, par_all = [], {}, {}, None, {}
     for m in names:
         f = fits[m]
         cs = fread(os.path.join(f, "cre_states.tsv.gz"))
@@ -336,6 +425,7 @@ def write_model_outputs(cfgs, split="primary", smoke=False, finemap_cfg=None):
         if cfgs[m]["engine"] != "gaussian_em":
             continue
         par = _load_params(f)
+        par_all[m] = par
         eff.append(effects_table(m, par, cs, d, tr_peaks))
         if par["mode"] == "programs" and hid is None:
             hid = hidden_state_tables(m, par, cs, ann, cre)
@@ -355,6 +445,15 @@ def write_model_outputs(cfgs, split="primary", smoke=False, finemap_cfg=None):
             v = pd.Series(np.nan, index=cs.index)
         mm = dict(zip(cs["peak"], v))
         pl[f"p_local_{m}"] = [mm.get(p, np.nan) for p in pl["peak"]]
+    # (b2) label-seeded hidden-state models: per-CRE membership vs the seed labels
+    for m, par in par_all.items():
+        if par["mode"] != "programs":
+            continue
+        mt = membership_tables(m, cfgs[m], par, cs_all[m], ann, pl)
+        if mt is None:
+            continue
+        fwrite(mt["per_cre"], os.path.join(od, f"{m}_vs_{mt['source']}_membership.tsv.gz"))
+        fwrite(mt["summary"], os.path.join(od, f"{m}_vs_{mt['source']}_membership_summary.tsv"))
     # CRE table
     ct = pd.DataFrame(dict(peak_id=cre["peak"], chrom=cre["chrom"], start=cre["start"], end=cre["end"],
                            peak_region=[f"{c}:{int(s) + 1}-{int(e)}" for c, s, e in zip(cre["chrom"], cre["start"], cre["end"])],
@@ -464,3 +563,115 @@ def write_model_outputs(cfgs, split="primary", smoke=False, finemap_cfg=None):
     write_count_summaries(cfgs, od)
     print(f"module-6 outputs written to {od}")
     return od
+
+
+# ---- (d) hand-over file: one SNP x peak table over all held-out folds ---------------------------------------------
+def write_handover(config, paths_file=None, overrides=None, smoke=False):
+    """Step "handover": one row per (SNP, CRE) from the outputs of the base fold, plus beta_<model>_heldout /
+    sd_beta_<model>_heldout from the fold that held each SNP's chromosome out; a per-SNP-type summary; the strongest SNPs
+    outside every motif and outside the peak. Port of write_handover() in r/R/outputs.R."""
+    from .tableio import signif
+    base = read_config(config, paths_file, overrides); ho = base["outputs"]["handover"]
+    T = os.path.join(base["paths"]["table"], base["run_name"] + ("_smoke" if smoke else ""))
+    chrs = [str(c) for c in base["heldout"]["chrs"]]; folds = ["ho_" + c for c in chrs]
+    bs = folds[0] if ho.get("base_split") in (None, "auto") else ho["base_split"]
+    tf = lambda sp: os.path.join(T, sp, "snp_peak_table.tsv.gz")
+    if not os.path.exists(tf(bs)):
+        raise FileNotFoundError(f"no outputs for the base fold {bs} ({tf(bs)}): run the outputs step first")
+    od = os.path.join(T, ho["dir"]); os.makedirs(od, exist_ok=True)
+    b = fread(tf(bs))
+    b = b.drop(columns=[c for c in ("state_hidden", "p_state_hidden") if c in b.columns])
+    k = b["snp_key"].astype(str).str.split(":", expand=True)
+    b["chrom"] = k[0]; b["pos"] = k[1].astype(int); b["ref"] = k[2]; b["alt"] = k[3]
+    mods = [c[len("sd_beta_"):] for c in b.columns if c.startswith("sd_beta_") and c != "sd_beta_finemap"]
+    mm = ho["main_model"]
+    if f"beta_{mm}" in b.columns:
+        b[f"post_z_{mm}"] = b[f"beta_{mm}"] / b[f"sd_beta_{mm}"]
+    key = (b["snp_key"].astype(str) + " " + b["peak_id"].astype(str)).to_numpy()
+    for m in mods:
+        b[f"beta_{m}_heldout"] = np.nan; b[f"sd_beta_{m}_heldout"] = np.nan
+    used = []
+    for ch, fo in zip(chrs, folds):
+        if not os.path.exists(tf(fo)):
+            print(f"handover: no outputs for {fo} (its *_heldout values stay NA)")
+            continue
+        h = fread(tf(fo)); h = h[h["snp_key"].astype(str).str.startswith(ch + ":")]
+        pos = dict(zip(h["snp_key"].astype(str) + " " + h["peak_id"].astype(str), range(len(h))))
+        j = np.array([pos.get(x, -1) for x in key]); ok = np.where(j >= 0)[0]; used.append(fo)
+        for m in [c[len("sd_beta_"):] for c in h.columns if c.startswith("sd_beta_")]:
+            if m not in mods:
+                continue
+            for pre in ("beta_", "sd_beta_"):
+                col = b[f"{pre}{m}_heldout"].to_numpy(float).copy()
+                col[ok] = h[f"{pre}{m}"].to_numpy(float)[j[ok]]
+                b[f"{pre}{m}_heldout"] = col
+    lead = ["snp_id", "snp_key", "chrom", "pos", "ref", "alt", "peak_id", "peak_region", "dist_to_peak_centre", "snp_type",
+            "tf_group", "motif_id", "delta"] + [c for c in b.columns if c.startswith("label_")] + ["caqtl_z", "beta_marginal"]
+    tail_ = [c for c in b.columns if c.endswith("_heldout")]
+    lead = [c for c in lead if c in b.columns]
+    mid = [c for c in b.columns if c not in lead + tail_ + [f"post_z_{mm}", "kosoy_finemap_pp"]]
+    b = b[lead + mid + [c for c in ("kosoy_finemap_pp", f"post_z_{mm}") if c in b.columns] + tail_]
+    fu = os.path.join(T, bs, "fits_used.tsv"); fits = fread(fu) if os.path.exists(fu) else None
+    with open(os.path.join(od, "README.txt"), "w") as fh:
+        fh.write("\n".join(_handover_readme(base, ho, bs, used, mods, mm, fits)) + "\n")
+    pz = f"post_z_{mm}"; zt = float(ho["strong_post_z"]); pt = float(ho["strong_pip"])
+    from .tableio import r_num2str
+    nz = f"post_z_{mm}_ge{r_num2str(zt)}"; np5 = "pip_finemap_ge" + r_num2str(pt).replace(".", "_")
+    rows = []
+    for t in sorted(b["snp_type"].astype(str).unique()):
+        g = b[b["snp_type"] == t]
+        rows.append({"snp_type": t, "rows": len(g), nz: int((g[pz].abs() >= zt).sum()), np5: int((g["pip_finemap"] >= pt).sum()),
+                     "pip_finemap_ge0_9": int((g["pip_finemap"] >= 0.9).sum()),
+                     f"sum_abs_beta_{mm}": round(float(g[f"beta_{mm}"].abs().sum()), 2)})
+    sm = pd.DataFrame(rows)
+    for c in (nz, np5, f"sum_abs_beta_{mm}"):
+        sm[f"share_{c}"] = [round(v, 3) for v in sm[c] / sm[c].sum()]
+    fwrite(sm, os.path.join(od, "outside_motif_outside_peak_summary.tsv"))
+    o = b[b["snp_type"] == "no_motif_outside_peak"].copy()
+    o["both_strong"] = (o[pz].abs() >= zt).fillna(False) & (o["pip_finemap"] >= pt).fillna(False)
+    o = o.sort_values(["both_strong", "pip_finemap"], ascending=[False, False], kind="mergesort", na_position="last")
+    fwrite(o.head(int(ho["top_n"])), os.path.join(od, "top_outside_motif_outside_peak.tsv"))
+    sg = np.frompyfunc(lambda v: signif(float(v), 6), 1, 1)    # round only for writing: the counts above use full values
+    for c in b.columns:
+        if b[c].dtype.kind == "f":
+            b[c] = sg(b[c].to_numpy()).astype(float)
+    fwrite(b, os.path.join(od, ho["file"]))
+    print(f"hand-over written to {od}: {len(b)} rows, {b['snp_key'].nunique()} SNPs, {b['peak_id'].nunique()} CREs")
+    return od
+
+
+def _handover_readme(base, ho, bs, used, mods, mm, fits):
+    import datetime
+    from . import __version__
+    from .tableio import r_num2str
+    n_eff = float(base["likelihood"]["n_eff"])
+    return ([
+        f"{ho['file']} -- hiddenCREdit {__version__}, run {base['run_name']}, written {datetime.date.today().isoformat()}",
+        "One row per (SNP, CRE): every tested SNP within +-window.half_bp of a CRE (peak) centre. A SNP near two CREs has two rows.",
+        "Coordinates hg38; ref / alt = hg38 REF / ALT; snp_key = chrom:pos:ref:alt; peak_region = UCSC 1-based inclusive.",
+        "SIGN: every beta is the effect of the ALT allele on openness (ALT more open = positive). caqtl_z is the input z, oriented to ALT.",
+        f"UNIT: correlation scale (genotype-openness correlation per ALT allele); beta_marginal = z / sqrt({r_num2str(n_eff - 2)} + z^2).",
+        "Columns",
+        "  snp_type        in_motif / no_motif x in_peak / outside_peak (motif = a hit of the run's motif list on either allele)",
+        "  tf_group        the SNP's TF group (V###) if its best hit is a modeled TF group; other_motif = a hit of a matrix outside",
+        "                  the modeled groups; none = no hit",
+        "  motif_id        the matrix behind tf_group (the best-matching matrix of that group); empty when tf_group is none",
+        "  delta           how much the SNP changes the TF word: motif score of the ALT sequence minus that of the REF sequence, in",
+        "                  bits (PWM log2 odds vs the background base frequencies). Each score is the best over every motif position",
+        "                  covering the SNP, both strands, for the matrix in motif_id. > 0: ALT matches the word better (gain);",
+        "                  < 0: ALT breaks the word. 0 when tf_group is none or other_motif. The model's prior mean of beta is",
+        "                  theta[state, tf_group] x delta (theta learned per TF group), so delta alone does not give the direction.",
+        "  label_*         the CRE's ENCODE / Kosoy group",
+        f"  beta_<model>, sd_beta_<model>   posterior mean and SD of the joint (LD-adjusted) effect; models: {', '.join(mods)}",
+        "  beta_finemap, sd_beta_finemap, pip_finemap   SuSiE-RSS on the same z, LD and window, WITHOUT TF information",
+        "  p_local_<model> probability that the CRE is under local genetic control",
+        "  kosoy_finemap_pp   Kosoy's released fine-mapping PP (benchmark only: a probability from a different analysis)",
+        f"  post_z_{mm}     beta_{mm} / sd_beta_{mm}",
+        f"  *_heldout       for SNPs on {', '.join(u[3:] for u in used)} only: the estimate from the fit that did not train on that chromosome",
+        "                  (out-of-sample for the shared TF parameters); NA elsewhere",
+        f"Provenance: every other column comes from the fits of fold {bs} (trained on every autosome except {bs[3:]}):"]
+        + (["  (fits_used.tsv not found)"] if fits is None else [f"  {m}: {f}" for m, f in zip(fits["model"], fits["fit"])]) + [
+        "  SuSiE fits each window on its own (no shared parameters), so its fit is the same for every fold.",
+        "The shared parameters (TF weights) use the z-scores of the training chromosomes; each SNP's own estimate always uses its own",
+        "CRE's z-scores (it is a fine-mapping posterior). Numbers are rounded to 6 significant digits.",
+        "Docs: docs/outputs.md of the hiddenCREdit repository (sections snp_peak_table and handover)."])

@@ -1,5 +1,23 @@
 # Changes
 
+## 1.0.1 (2026-11-30): every output from the pipeline itself
+
+- **Held-out folds as output splits.** `run_models.R --steps outputs --split ho_<chr>` writes the tables of one fold to
+  `<run>/ho_<chr>/`; `--split heldout` runs every fold of `heldout.chrs`. Without `--model`, the outputs step uses the
+  models of the new `outputs.models` that have a finished fit (before: every config model, and it stopped on a missing fit).
+  The SuSiE fit is split-independent; a fit of any split is used when the fold has none.
+- **Membership tables** (`membership_tables()`): `<model>_vs_<label>_membership.tsv.gz` and `_summary.tsv` for every
+  label-seeded hidden-state model (main run: `semisup6_vs_encode_membership*`). Replaces the ad-hoc script used on
+  2026-11-30 (its state P6 was called `P6_free`; the tables now use the fit's own name `P6_random`).
+- **Hand-over step** (`--steps handover`, `write_handover()`, settings `outputs.handover`): one SNP × peak file over all
+  folds with `*_heldout` columns, a README (including what `delta` is), the per-SNP-type summary and the top SNPs outside
+  every motif and outside the peak. Main run: `handover_wtc11/snp_peak_betas_main_run.tsv.gz`. Differences from the
+  ad-hoc file of 2026-11-30: `sd_beta_<model>_heldout` for every model (was none only), `*_heldout` also for semisup6.
+- **One launcher** `r/inst/scc/run_main.sh` (windows → fits → SuSiE → fold tables → held-out results → hand-over;
+  `DRY=1` prints the jobs); `r/inst/scc/run_models.qsub` takes `SPLIT` and `MODELS`. docs/running.md, "Reproduce the main run".
+- Python twin of all of the above (`hiddencredit-run-models --steps outputs,handover --split heldout`); tests in
+  `test-heldout-summaries.R` and `test_pipeline_outputs.py`.
+
 ## 1.0.0 (2026-11-30): motif.v1 + model.v1; one run configuration
 
 The development versions (0.3.0–0.5.0, engine states E1–E7, motif lists v1–v5, run configurations v4–v5f) are

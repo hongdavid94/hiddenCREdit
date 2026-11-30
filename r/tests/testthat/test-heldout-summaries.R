@@ -46,3 +46,59 @@ test_that("count workbooks: sheet names, README sheets and columns", {
   expect_equal(names(readxl::read_excel(mx, "tf_group_by_label"))[1:4], c("label_source", "label", "tf_group", "n_snps"))
   expect_true(file.exists(file.path(od, "variant_summary", "snp_type.tsv")) && file.exists(file.path(od, "motif_summary", "tf_group.tsv")))
 })
+
+HANDOVER_FILES <- c("README.txt", "outside_motif_outside_peak_summary.tsv", "snp_peak_betas.tsv.gz", "top_outside_motif_outside_peak.tsv")
+
+test_that("[2026-11-30] split 'heldout': per-fold tables of the fitted models, then the hand-over SNP x peak file", {
+  f <- sim_models_config(n_windows = 120, max_iter = 3)
+  run_models(f, steps = "windows")
+  run_heldout(f, steps = "fit")
+  run_models(f, steps = c("outputs", "handover"), split = "heldout")
+  cfg <- read_config(f); T <- file.path(cfg$paths$table, cfg$run_name)
+  for (ch in c("chr2", "chr3")) {
+    u <- data.table::fread(file.path(T, paste0("ho_", ch), "fits_used.tsv"))
+    expect_equal(u$model, c("none", "hidden", "encode", "kosoy"))          # outputs.models = all: "none" first
+  }
+  od <- file.path(T, "handover"); expect_setequal(list.files(od), HANDOVER_FILES)
+  b <- data.table::fread(file.path(od, "snp_peak_betas.tsv.gz"))
+  base <- data.table::fread(file.path(T, "ho_chr2", "snp_peak_table.tsv.gz"))
+  expect_equal(nrow(b), nrow(base))
+  expect_equal(names(b)[1:6], c("snp_id", "snp_key", "chrom", "pos", "ref", "alt"))
+  expect_false(any(c("state_hidden", "p_state_hidden") %in% names(b)))
+  expect_true(all(c("post_z_none", paste0("beta_", c("none", "hidden", "encode", "kosoy"), "_heldout")) %in% names(b)))
+  expect_equal(b$beta_none, signif(base$beta_none, 6))
+  # *_heldout: filled exactly on the held-out chromosomes, from the fold that held each one out
+  expect_true(all(is.na(b$beta_none_heldout[!b$chrom %in% c("chr2", "chr3")])))
+  h3 <- data.table::fread(file.path(T, "ho_chr3", "snp_peak_table.tsv.gz"))[startsWith(snp_key, "chr3:")]
+  x <- b[chrom == "chr3"]; j <- match(paste(x$snp_key, x$peak_id), paste(h3$snp_key, h3$peak_id))
+  expect_equal(x$beta_encode_heldout, signif(h3$beta_encode[j], 6))
+  expect_equal(b[chrom == "chr2"]$beta_none_heldout, b[chrom == "chr2"]$beta_none)   # base fold = ho_chr2: the same fit
+  rd <- readLines(file.path(od, "README.txt")); expect_true(any(grepl("^  delta ", rd)))
+  s <- data.table::fread(file.path(od, "outside_motif_outside_peak_summary.tsv"))
+  expect_equal(names(s)[1:4], c("snp_type", "rows", "post_z_none_ge3", "pip_finemap_ge0_5"))
+  expect_equal(sum(s$rows), nrow(b))
+})
+
+test_that("[2026-11-30] membership of a label-seeded hidden-state model vs its seed labels", {
+  par <- list(state_names = c("P1_a", "P2_b", "P3_free"))
+  cfg <- list(states = list(label_source = "encode", init_from = list(model = "encode"),
+                            starts = list(list(name = "a", prior_labels = list("A")), list(name = "b", prior_labels = list("B")))))
+  P <- rbind(c(0.1, 0.8, 0.05, 0.05), c(0.7, 0.1, 0.15, 0.05), c(0.2, 0.1, 0.1, 0.6), c(0.3, 0.3, 0.3, 0.1))
+  cs <- data.table::data.table(peak = paste0("p", 1:4), chrom = "chr1", split = "train", label = c("A", "B", "B", "C"))
+  cs[, paste0("p_state", 0:3) := as.data.frame(P)]
+  pl <- data.table::data.table(peak = paste0("p", 1:4), p_local_encode = c(0.9, 0.2, 0.5, 0.4))
+  m <- membership_tables("semi", cfg, par, cs, NULL, pl)
+  o <- m$per_cre
+  expect_equal(m$source, "encode")
+  expect_equal(o$label_seed_state, c("P1_a", "P2_b", "P2_b", NA))
+  expect_equal(o$semi_state_if_local, c("P1_a", "P2_b", "P3_free", "P1_a"))
+  expect_equal(o$semi_map_state, c("P1_a", "null", "P3_free", "null"))
+  expect_equal(o$membership, c("same as label", "same as label", "changed", "no seed state"))
+  expect_equal(o$encode_p_local, pl$p_local_encode)
+  expect_equal(o$semi_p_local, 1 - P[, 1])
+  s <- m$summary
+  expect_equal(names(s), c("subset", "label_encode", "seed_state", "semi_state", "n", "row_pct"))
+  a <- s[subset == "all CREs (state if local)" & label_encode == "B"]
+  expect_equal(a$n, c(0, 1, 1)); expect_equal(a$row_pct, c(0, 50, 50))
+  expect_null(membership_tables("h", list(states = list(label_source = "encode", starts = list(list(name = "x", up = list("AP-1"))))), par, cs, NULL))
+})

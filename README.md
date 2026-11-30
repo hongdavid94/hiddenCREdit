@@ -53,6 +53,8 @@ Results land in `output/quickstart/table/quickstart_sim/`.
 - `snp_peak_table.tsv.gz`: one row per variant and CRE, with our effect, the plain fine-map and the input, on one scale.
 - `cre_table.tsv.gz`: one row per CRE: coordinates, labels, hidden state, chance of a local genetic effect.
 - `heldout_results.tsv`: how well each model predicts chromosomes it never saw.
+- `semisup6_vs_encode_membership.tsv.gz`: which CREs the label-seeded hidden-state model moved out of their label's group.
+- `handover_wtc11/snp_peak_betas_main_run.tsv.gz`: one SNP × CRE file with every model's effect, for comparisons outside the pipeline (WTC11).
 - `variant_summary.xlsx`, `motif_summary.xlsx`: counts of variant types, TF groups and TFs.
 
 ---
@@ -77,12 +79,14 @@ Results land in `output/quickstart/table/quickstart_sim/`.
 - `snp_peak_table.tsv.gz` (+ README) → β and SD per model, SuSiE β/SD/PIP, marginal β, z, Kosoy PP (benchmark only);
 - `cre_table.tsv.gz` → CRE coordinates, covariates, labels, p_local per model;
 - `heldout_results.tsv` → held-out log-likelihood and paired bootstrap vs the one-state model;
+- `<model>_vs_<label>_membership.tsv.gz` (+ summary) → per CRE, label-seeded hidden state vs the label's seed state;
+- hand-over folder (`--steps handover`) → one SNP × peak file over all held-out folds, with `*_heldout` estimates (README inside);
 - `variant_summary.xlsx`, `motif_summary.xlsx` (+ TSV copies) → count sheets with a README sheet;
 - per fit (`<fits>/<run>_<model>_<split>_seed<s>/`) → `summary.tsv`, `w`, `theta`, `gamma`, `prior_coef`, `trace`, `scale_tier`, posteriors, `flags_large_effects.tsv`.
 - with `ld.consistency_filter: true`, the window step also writes `windows_<id>_consistency.tsv` (every restored sign and removed variant); with `window.low_confidence_regions`, outputs carry `low_conf_region`.
 
 **More:** [model](docs/model.md) · [modules and contracts](docs/modules.md) · [inputs](docs/inputs.md) ·
-[running on real data](docs/running.md) · [tests](docs/testing.md) · [R vs Python match report](docs/cross_language.md) ·
+[running on real data and reproducing the main run](docs/running.md) · [tests](docs/testing.md) · [R vs Python match report](docs/cross_language.md) ·
 [changes](docs/CHANGES.md) · [renaming the package](docs/renaming.md)
 
 **Repository:** `r/` (R package) · `python/` (Python package) · `config/` (shared YAML, one source; build-time copies in

@@ -14,7 +14,12 @@
 #   snp_peak_table.tsv.gz              (c) one row per (SNP, peak) of every window (+-window.half_bp)
 #   cre_table.tsv.gz                       one row per CRE: coordinates, labels, covariates, p_local and hidden state
 #   variant_summary.xlsx, motif_summary.xlsx (+ folders of TSVs)   count summaries (R/summaries.R)
+#   <model>_vs_<label>_membership.tsv.gz (+ _summary.tsv)   label-seeded hidden-state models (e.g. semisup6): per CRE, its
+#                                          label and seed state vs the state the fit put it in (membership_tables())
 #   heldout_results.tsv                    held-out chromosomes (R/heldout.R, run_heldout())
+#   <outputs.handover.dir>/                one SNP x peak file over all held-out folds, for external comparisons (e.g. WTC11
+#                                          allelic imbalance): write_handover(), step "handover"
+# Held-out folds: split "ho_<chr>" writes <run>/ho_<chr>/; split "heldout" runs every fold of heldout.chrs in turn.
 # Nothing here changes a fit; everything is read from the fit folders (params.rds, cre_states, snp_posteriors).
 # ==========================================================================================================
 
@@ -22,11 +27,13 @@
 #' Run every model of a multi-model config (default: hidden = main model; encode, kosoy = comparisons)
 #'
 #' Reads the config once per model (\code{read_config(model = )}); all models share one window file. Steps: "windows"
-#' (build it), "fit" (one fit per model x seed, with per-variant posteriors), "outputs" (the module-6 tables).
+#' (build it), "fit" (one fit per model x seed, with per-variant posteriors), "outputs" (the module-6 tables), "handover"
+#' (one SNP x peak file over all held-out folds, from their outputs; \code{write_handover()}).
 #' @param config Path of a config with a \code{models:} section (e.g. \code{config/run_main_models.yaml}).
-#' @param models Model names (default: all in the config).
-#' @param steps Any of "windows", "fit", "outputs".
-#' @param split Held-out split for the fits.
+#' @param models Model names (default: all in the config; for the outputs step alone, the models of
+#'   \code{outputs.models} that have a finished fit on the split).
+#' @param steps Any of "windows", "fit", "outputs", "handover".
+#' @param split Split of the fits: "primary", "ho_<chr>" (one held-out fold), or "heldout" (every fold of heldout.chrs).
 #' @param seeds Random starts per model (the best training log-likelihood is used in the outputs).
 #' @param smoke Smoke fits (3,000 / 1,000 windows, 5 iterations).
 #' @param paths_file,overrides Passed to \code{read_config()}.
@@ -36,17 +43,42 @@
 run_models <- function(config, models = NULL, steps = c("windows", "fit", "outputs"), split = "primary", seeds = 1,
                        smoke = FALSE, paths_file = Sys.getenv("CRE_MODEL_PATHS", ""), overrides = NULL,
                        cores = as.integer(Sys.getenv("NSLOTS", "1"))) {
-  fit_fm <- is.null(models) || "finemap" %in% models
-  cfgs <- model_configs(config, setdiff(models, "finemap"), paths_file, overrides)
-  cfg_fm <- finemap_config(config, paths_file, overrides)
-  if ("windows" %in% steps) save_windows(build_windows(cfgs[[1]], cores = cores), cfgs[[1]])
-  if ("fit" %in% steps) {
-    if (!(length(models) == 1 && identical(models, "finemap")))
-      for (m in names(cfgs)) for (s in seeds) run_fit(cfgs[[m]], split, s, smoke = smoke, posteriors = TRUE, cores = cores)
-    if (fit_fm && !is.null(cfg_fm)) run_fit(cfg_fm, split, 1, smoke = smoke, posteriors = TRUE, cores = cores)
+  if (identical(split, "heldout")) {                                     # [2026-11-30] every held-out fold in turn
+    chrs <- as.character(unlist(read_config(config, paths_file, overrides)$heldout$chrs))
+    if ("windows" %in% steps) run_models(config, models, "windows", paste0("ho_", chrs[1]), seeds, smoke, paths_file, overrides, cores)
+    fs <- intersect(steps, c("fit", "outputs"))
+    if (length(fs)) for (ch in chrs) run_models(config, models, fs, paste0("ho_", ch), seeds, smoke, paths_file, overrides, cores)
+    if ("handover" %in% steps) write_handover(config, paths_file, overrides, smoke)
+    return(invisible(NULL))
   }
-  if ("outputs" %in% steps) write_model_outputs(cfgs, split = split, smoke = smoke, finemap_cfg = cfg_fm)
+  cfgs <- NULL
+  if (any(c("windows", "fit", "outputs") %in% steps)) {
+    if (identical(steps, "outputs") && is.null(models)) models <- fitted_models(config, split, smoke, paths_file, overrides)
+    fit_fm <- is.null(models) || "finemap" %in% models
+    cfgs <- model_configs(config, setdiff(models, "finemap"), paths_file, overrides)
+    cfg_fm <- finemap_config(config, paths_file, overrides)
+    if ("windows" %in% steps) save_windows(build_windows(cfgs[[1]], cores = cores), cfgs[[1]])
+    if ("fit" %in% steps) {
+      if (!(length(models) == 1 && identical(models, "finemap")))
+        for (m in names(cfgs)) for (s in seeds) run_fit(cfgs[[m]], split, s, smoke = smoke, posteriors = TRUE, cores = cores)
+      if (fit_fm && !is.null(cfg_fm)) run_fit(cfg_fm, split, 1, smoke = smoke, posteriors = TRUE, cores = cores)
+    }
+    if ("outputs" %in% steps) write_model_outputs(cfgs, split = split, smoke = smoke, finemap_cfg = cfg_fm)
+  }
+  if ("handover" %in% steps) write_handover(config, paths_file, overrides, smoke)
   invisible(cfgs)
+}
+
+# [2026-11-30] the models of outputs.models ("all" = the config's models plus the held-out baseline "none", which goes
+# first) that have a finished fit on this split; the outputs step uses these when no --model is given
+fitted_models <- function(config, split, smoke = FALSE, paths_file = Sys.getenv("CRE_MODEL_PATHS", ""), overrides = NULL) {
+  base <- read_config(config, paths_file, overrides)
+  want <- as.character(unlist(base$outputs$models))
+  if (!length(want) || identical(want, "all")) want <- c("none", setdiff(base$model_names, "none"))
+  have <- want[vapply(want, function(m) !is.null(best_fit_dir(read_config(config, paths_file, overrides, model = m), split, smoke)), TRUE)]
+  if (!length(have)) stop("no finished fit on split ", split, " for any of: ", paste(want, collapse = ", "))
+  if (length(setdiff(want, have))) message("outputs on ", split, ": no finished fit for ", paste(setdiff(want, have), collapse = ", "), " (left out)")
+  have
 }
 
 # the "finemap" model: SuSiE-RSS without the TF prior on the same windows (NULL if outputs.finemap is false)
@@ -209,6 +241,61 @@ hidden_state_tables <- function(model, par, cs, ann, cre) {
        map = data.table::data.table(peak = cs$peak, state_hidden = map, p_state_hidden = Pm[cbind(seq_len(nrow(Pm)), map + 1L)]))
 }
 
+# ---- (b2) label-seeded hidden states: which CREs changed group ---------------------------------------------------
+#' Membership of a label-seeded hidden-state model against its seed labels
+#'
+#' For a hidden-state model whose states start from label groups (\code{states.starts[i].prior_labels}, e.g. semisup6:
+#' states 1-5 seeded by the 5 ENCODE groups, state 6 free): per CRE, its label, the state seeded by that label, and the
+#' state the fit put it in. "state if local" is the most likely non-null state (the state the CRE belongs to when it is
+#' under local control); "map state" also allows the null state.
+#' @param model Model name.
+#' @param cfg The model's config.
+#' @param par Fitted parameters (params.rds).
+#' @param cs The fit's cre_states table.
+#' @param ann CRE annotation (cre_annotation()).
+#' @param pl p_local per model and CRE (columns peak, p_local_<model>).
+#' @return NULL (no seeded states) or list(source, per_cre, summary).
+#' @export
+membership_tables <- function(model, cfg, par, cs, ann, pl = NULL) {
+  src <- cfg$states$label_source; st <- cfg$states$starts
+  if (is.null(src) || !length(st)) return(NULL)
+  sn <- par$state_names; seed_of <- character(0)
+  for (i in seq_along(st)) for (l in as.character(unlist(st[[i]]$prior_labels))) if (i <= length(sn)) seed_of[l] <- sn[i]
+  if (!length(seed_of)) return(NULL)
+  pc <- paste0("p_state", 0:length(sn)); if (!all(pc %in% names(cs))) return(NULL)
+  lab <- if ("label" %in% names(cs)) as.character(cs$label) else ann[[paste0("label_", src)]][match(cs$peak, ann$peak)]
+  init <- cfg$states$init_from$model
+  o <- data.table::data.table(peak_id = cs$peak, chrom = cs$chrom, split = cs$split)
+  o[, (paste0("label_", src)) := lab]
+  o[, label_seed_state := unname(seed_of[lab])]
+  if (!is.null(init) && !is.null(pl) && paste0("p_local_", init) %in% names(pl))
+    o[, (paste0(init, "_p_local")) := pl[[paste0("p_local_", init)]][match(cs$peak, pl$peak)]]
+  P <- as.matrix(cs[, pc, with = FALSE]); nm <- c("null", sn)
+  for (k in seq_along(pc)) o[, (paste0(model, "_p_", nm[k])) := P[, k]]
+  nn <- P[, -1, drop = FALSE]; il <- max.col(nn, ties.method = "first")
+  o[, (paste0(model, "_p_local")) := 1 - P[, 1]]
+  o[, (paste0(model, "_state_if_local")) := sn[il]]
+  o[, (paste0(model, "_p_that_state_given_local")) := round(nn[cbind(seq_len(nrow(nn)), il)] / rowSums(nn), 4)]
+  o[, (paste0(model, "_map_state")) := nm[max.col(P, ties.method = "first")]]
+  sil <- o[[paste0(model, "_state_if_local")]]
+  o[, membership := data.table::fifelse(is.na(label_seed_state), "no seed state",
+                                        data.table::fifelse(sil == label_seed_state, "same as label", "changed"))]
+  rows <- list()
+  subs <- list(c("all CREs (state if local)", "all"), c(sprintf("CREs with %s p_local >= 0.5", model), "local"))
+  for (sb in subs) {
+    x <- if (sb[2] == "all") o else o[o[[paste0(model, "_p_local")]] >= 0.5]
+    L <- x[[paste0("label_", src)]]; S <- x[[paste0(model, "_state_if_local")]]
+    labs <- sort(unique(L[!is.na(L)]), method = "radix"); sts <- sort(unique(S), method = "radix")
+    for (l in labs) { tot <- sum(L %in% l)
+      for (k in sts) { n <- sum(L %in% l & S == k)
+        rows[[length(rows) + 1]] <- data.table::data.table(subset = sb[1], label = l, seed_state = unname(seed_of[l]),
+                                                           state = k, n = n, row_pct = round(100 * n / tot, 1)) } }
+  }
+  sm <- data.table::rbindlist(rows)
+  data.table::setnames(sm, c("label", "state"), c(paste0("label_", src), paste0(model, "_state")))
+  list(source = src, per_cre = o, summary = sm)
+}
+
 # ---- (c) the SNP-peak table ------------------------------------------------------------------------------------
 snp_motif_ids <- function(cfg, d) {
   if (!is.null(d$truth)) return(unique(d$truth$variants[, list(snp_key = snp, motif_id)]))
@@ -254,12 +341,12 @@ write_model_outputs <- function(cfgs, split = "primary", smoke = FALSE, finemap_
   ann <- cre_annotation(c1, d$cre)
   te_all <- in_test(d$cre$chrom, d$cre$centre, c1$split[[split]]); tr_peaks <- d$cre$peak[!te_all]
   # (a) effects
-  eff <- list(); cs_all <- list(); po_all <- list(); hid <- NULL
+  eff <- list(); cs_all <- list(); po_all <- list(); hid <- NULL; par_all <- list()
   for (m in names(cfgs)) {
     f <- fits[[m]]; cs <- data.table::fread(file.path(f, "cre_states.tsv.gz")); cs_all[[m]] <- cs
     sp <- file.path(f, "snp_posteriors.tsv.gz"); if (file.exists(sp)) po_all[[m]] <- data.table::fread(sp)
     if (!identical(cfgs[[m]]$engine, "gaussian_em")) next
-    par <- readRDS(file.path(f, "params.rds"))
+    par <- readRDS(file.path(f, "params.rds")); par_all[[m]] <- par
     eff[[m]] <- effects_table(m, par, cs, d, tr_peaks)
     if (par$mode == "programs" && is.null(hid)) hid <- c(list(model = m), hidden_state_tables(m, par, cs, ann, d$cre))
   }
@@ -275,6 +362,12 @@ write_model_outputs <- function(cfgs, split = "primary", smoke = FALSE, finemap_
   for (m in names(cs_all)) { cs <- cs_all[[m]]
     v <- if ("p_null" %in% names(cs)) 1 - cs$p_null else if ("p_state0" %in% names(cs)) 1 - cs$p_state0 else rep(NA_real_, nrow(cs))
     pl[, (paste0("p_local_", m)) := v[match(peak, cs$peak)]] }
+  # (b2) label-seeded hidden-state models: per-CRE membership vs the seed labels
+  for (m in names(par_all)) if (par_all[[m]]$mode == "programs") {
+    mt <- membership_tables(m, cfgs[[m]], par_all[[m]], cs_all[[m]], ann, pl); if (is.null(mt)) next
+    data.table::fwrite(mt$per_cre, file.path(od, sprintf("%s_vs_%s_membership.tsv.gz", m, mt$source)), sep = "\t")
+    data.table::fwrite(mt$summary, file.path(od, sprintf("%s_vs_%s_membership_summary.tsv", m, mt$source)), sep = "\t")
+  }
   # CRE table
   cre <- d$cre[, list(peak_id = peak, chrom, start, end, peak_region = paste0(chrom, ":", start + 1L, "-", end), centre, J,
                       openness, resid_sd, in_peak_share, n_motif_sites)]
@@ -352,4 +445,105 @@ write_model_outputs <- function(cfgs, split = "primary", smoke = FALSE, finemap_
   write_count_summaries(cfgs, od)                                        # variant_summary.xlsx, motif_summary.xlsx (+ TSVs)
   message("module-6 outputs written to ", od)
   invisible(od)
+}
+
+
+# ---- (d) hand-over file: one SNP x peak table over all held-out folds ---------------------------------------------
+#' Write the hand-over SNP x peak file of a run (step "handover")
+#'
+#' One row per (SNP, CRE) from the outputs of the base fold (\code{outputs.handover.base_split}; default the first fold
+#' of heldout.chrs), plus \code{beta_<model>_heldout} / \code{sd_beta_<model>_heldout} for SNPs on a held-out chromosome:
+#' the estimate from the fold that did not train on that chromosome. Needs the outputs step of every fold first. Also
+#' writes a per-SNP-type count summary and the strongest SNPs outside every motif and outside the peak.
+#' @param config Config path.
+#' @param paths_file,overrides Passed to read_config().
+#' @param smoke Use the smoke tables.
+#' @return Invisibly, the hand-over folder.
+#' @export
+write_handover <- function(config, paths_file = Sys.getenv("CRE_MODEL_PATHS", ""), overrides = NULL, smoke = FALSE) {
+  base <- read_config(config, paths_file, overrides); ho <- base$outputs$handover
+  T <- file.path(base$paths$table, paste0(base$run_name, if (smoke) "_smoke" else ""))
+  chrs <- as.character(unlist(base$heldout$chrs)); folds <- paste0("ho_", chrs)
+  bs <- if (is.null(ho$base_split) || identical(ho$base_split, "auto")) folds[1] else ho$base_split
+  tf <- function(sp) file.path(T, sp, "snp_peak_table.tsv.gz")
+  if (!file.exists(tf(bs))) stop("no outputs for the base fold ", bs, " (", tf(bs), "): run the outputs step first")
+  od <- file.path(T, ho$dir); dir.create(od, recursive = TRUE, showWarnings = FALSE)
+  b <- data.table::fread(tf(bs))
+  dc <- intersect(c("state_hidden", "p_state_hidden"), names(b)); if (length(dc)) b[, (dc) := NULL]   # one fold's hidden state: per-fold tables only
+  k <- data.table::tstrsplit(b$snp_key, ":", fixed = TRUE)
+  b[, `:=`(chrom = k[[1]], pos = as.integer(k[[2]]), ref = k[[3]], alt = k[[4]])]
+  mods <- sub("^sd_beta_", "", grep("^sd_beta_", names(b), value = TRUE)); mods <- setdiff(mods, "finemap")
+  mm <- ho$main_model
+  if (paste0("beta_", mm) %in% names(b)) b[, (paste0("post_z_", mm)) := get(paste0("beta_", mm)) / get(paste0("sd_beta_", mm))]
+  key <- paste(b$snp_key, b$peak_id)
+  for (m in mods) b[, (paste0(c("beta_", "sd_beta_"), m, "_heldout")) := list(NA_real_, NA_real_)]
+  used <- character(0)
+  for (i in seq_along(chrs)) {
+    if (!file.exists(tf(folds[i]))) { message("handover: no outputs for ", folds[i], " (its *_heldout values stay NA)"); next }
+    h <- data.table::fread(tf(folds[i]))[startsWith(snp_key, paste0(chrs[i], ":"))]
+    j <- match(key, paste(h$snp_key, h$peak_id)); ok <- which(!is.na(j)); used <- c(used, folds[i])
+    for (m in intersect(mods, sub("^sd_beta_", "", grep("^sd_beta_", names(h), value = TRUE))))
+      data.table::set(b, ok, paste0(c("beta_", "sd_beta_"), m, "_heldout"), list(h[[paste0("beta_", m)]][j[ok]], h[[paste0("sd_beta_", m)]][j[ok]]))
+  }
+  lead <- c("snp_id", "snp_key", "chrom", "pos", "ref", "alt", "peak_id", "peak_region", "dist_to_peak_centre", "snp_type",
+            "tf_group", "motif_id", "delta", grep("^label_", names(b), value = TRUE), "caqtl_z", "beta_marginal")
+  tail_ <- c(grep("_heldout$", names(b), value = TRUE))
+  mid <- setdiff(names(b), c(lead, tail_, paste0("post_z_", mm), "kosoy_finemap_pp"))
+  data.table::setcolorder(b, c(intersect(lead, names(b)), mid, intersect(c("kosoy_finemap_pp", paste0("post_z_", mm)), names(b)), tail_))
+  fu <- file.path(T, bs, "fits_used.tsv"); fits <- if (file.exists(fu)) data.table::fread(fu) else NULL
+  writeLines(handover_readme(base, ho, bs, used, mods, mm, fits), file.path(od, "README.txt"))
+  # per SNP type: how many strong SNPs, and the strongest outside every motif and outside the peak
+  pz <- paste0("post_z_", mm); zt <- as.numeric(ho$strong_post_z); pt <- as.numeric(ho$strong_pip)
+  nz <- paste0("post_z_", mm, "_ge", zt); np5 <- paste0("pip_finemap_ge", gsub(".", "_", pt, fixed = TRUE))
+  types <- sort(unique(b$snp_type), method = "radix")
+  s <- data.table::rbindlist(lapply(types, function(t) { g <- b[snp_type == t]
+    r <- data.table::data.table(snp_type = t, rows = nrow(g))
+    r[, (nz) := sum(abs(g[[pz]]) >= zt, na.rm = TRUE)]; r[, (np5) := sum(g$pip_finemap >= pt, na.rm = TRUE)]
+    r[, pip_finemap_ge0_9 := sum(g$pip_finemap >= 0.9, na.rm = TRUE)]
+    r[, (paste0("sum_abs_beta_", mm)) := round(sum(abs(g[[paste0("beta_", mm)]]), na.rm = TRUE), 2)]; r }))
+  for (cc in c(nz, np5, paste0("sum_abs_beta_", mm))) s[, (paste0("share_", cc)) := round(get(cc) / sum(get(cc)), 3)]
+  data.table::fwrite(s, file.path(od, "outside_motif_outside_peak_summary.tsv"), sep = "\t")
+  o <- b[snp_type == "no_motif_outside_peak"]
+  o[, both_strong := !is.na(get(pz)) & abs(get(pz)) >= zt & !is.na(pip_finemap) & pip_finemap >= pt]
+  o <- o[order(-both_strong, -pip_finemap, method = "radix", na.last = TRUE)][seq_len(min(.N, as.integer(ho$top_n)))]
+  data.table::fwrite(o, file.path(od, "top_outside_motif_outside_peak.tsv"), sep = "\t")
+  num <- names(b)[vapply(b, is.double, TRUE)]                            # round only for writing: the counts above use full values
+  for (cc in num) data.table::set(b, j = cc, value = signif(b[[cc]], 6))
+  data.table::fwrite(b, file.path(od, ho$file), sep = "\t")
+  message("hand-over written to ", od, ": ", nrow(b), " rows, ", data.table::uniqueN(b$snp_key), " SNPs, ", data.table::uniqueN(b$peak_id), " CREs")
+  invisible(od)
+}
+
+handover_readme <- function(base, ho, bs, used, mods, mm, fits) {
+  n_eff <- as.numeric(base$likelihood$n_eff)
+  c(sprintf("%s -- hiddenCREdit %s, run %s, written %s", ho$file, as.character(utils::packageVersion("hiddenCREdit")),
+            base$run_name, format(Sys.Date())),
+    "One row per (SNP, CRE): every tested SNP within +-window.half_bp of a CRE (peak) centre. A SNP near two CREs has two rows.",
+    "Coordinates hg38; ref / alt = hg38 REF / ALT; snp_key = chrom:pos:ref:alt; peak_region = UCSC 1-based inclusive.",
+    "SIGN: every beta is the effect of the ALT allele on openness (ALT more open = positive). caqtl_z is the input z, oriented to ALT.",
+    sprintf("UNIT: correlation scale (genotype-openness correlation per ALT allele); beta_marginal = z / sqrt(%g + z^2).", n_eff - 2),
+    "Columns",
+    "  snp_type        in_motif / no_motif x in_peak / outside_peak (motif = a hit of the run's motif list on either allele)",
+    "  tf_group        the SNP's TF group (V###) if its best hit is a modeled TF group; other_motif = a hit of a matrix outside",
+    "                  the modeled groups; none = no hit",
+    "  motif_id        the matrix behind tf_group (the best-matching matrix of that group); empty when tf_group is none",
+    "  delta           how much the SNP changes the TF word: motif score of the ALT sequence minus that of the REF sequence, in",
+    "                  bits (PWM log2 odds vs the background base frequencies). Each score is the best over every motif position",
+    "                  covering the SNP, both strands, for the matrix in motif_id. > 0: ALT matches the word better (gain);",
+    "                  < 0: ALT breaks the word. 0 when tf_group is none or other_motif. The model's prior mean of beta is",
+    "                  theta[state, tf_group] x delta (theta learned per TF group), so delta alone does not give the direction.",
+    "  label_*         the CRE's ENCODE / Kosoy group",
+    sprintf("  beta_<model>, sd_beta_<model>   posterior mean and SD of the joint (LD-adjusted) effect; models: %s", paste(mods, collapse = ", ")),
+    "  beta_finemap, sd_beta_finemap, pip_finemap   SuSiE-RSS on the same z, LD and window, WITHOUT TF information",
+    "  p_local_<model> probability that the CRE is under local genetic control",
+    "  kosoy_finemap_pp   Kosoy's released fine-mapping PP (benchmark only: a probability from a different analysis)",
+    sprintf("  post_z_%s     beta_%s / sd_beta_%s", mm, mm, mm),
+    sprintf("  *_heldout       for SNPs on %s only: the estimate from the fit that did not train on that chromosome", paste(sub("^ho_", "", used), collapse = ", ")),
+    "                  (out-of-sample for the shared TF parameters); NA elsewhere",
+    sprintf("Provenance: every other column comes from the fits of fold %s (trained on every autosome except %s):", bs, sub("^ho_", "", bs)),
+    if (is.null(fits)) "  (fits_used.tsv not found)" else paste0("  ", fits$model, ": ", fits$fit),
+    "  SuSiE fits each window on its own (no shared parameters), so its fit is the same for every fold.",
+    "The shared parameters (TF weights) use the z-scores of the training chromosomes; each SNP's own estimate always uses its own",
+    "CRE's z-scores (it is a fine-mapping posterior). Numbers are rounded to 6 significant digits.",
+    "Docs: docs/outputs.md of the hiddenCREdit repository (sections snp_peak_table and handover).")
 }

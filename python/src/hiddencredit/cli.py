@@ -1,7 +1,7 @@
 """Command-line entry points (the Python twins of r/scripts/run_models.R and run_heldout.R).
 
-  hiddencredit-run-models  --config config/quickstart_simulated.yaml [--paths p.yaml] [--steps windows,fit,outputs]
-                           [--model hidden[,encode,kosoy,finemap]] [--split primary] [--seeds 1,2] [--smoke] [--cores N]
+  hiddencredit-run-models  --config config/quickstart_simulated.yaml [--paths p.yaml] [--steps windows,fit,outputs,handover]
+                           [--model hidden[,encode,kosoy,finemap]] [--split primary|ho_<chr>|heldout] [--seeds 1,2] [--smoke] [--cores N]
   hiddencredit-run-heldout --config ... [--steps fit,outputs] [--task 3] [--list] [--seeds 1] [--smoke]
 A bundled config can be given as pkg:config/<path>. SGE_TASK_ID selects the model (run-models fit) or task (run-heldout).
 """
@@ -49,12 +49,13 @@ def run_models_main(argv=None):
         models = [allm[_sge() - 1]]
     seeds = [int(s) for s in a.seeds.split(",")]
     smoke = a.smoke or os.environ.get("SMOKE") == "1"
-    if "outputs" in steps and models is not None:
-        hc.run_models(cfg, models=models, steps=[s for s in steps if s != "outputs"], split=a.split, seeds=seeds, smoke=smoke,
+    fit_steps = [s for s in steps if s in ("windows", "fit")]
+    out_steps = [s for s in steps if s in ("outputs", "handover")]
+    if fit_steps:
+        hc.run_models(cfg, models=models, steps=fit_steps, split=a.split, seeds=seeds, smoke=smoke, paths_file=a.paths, cores=a.cores)
+    if out_steps:                                   # after fitting one model: the tables of every fitted model (outputs.models)
+        hc.run_models(cfg, models=None if fit_steps else models, steps=out_steps, split=a.split, smoke=smoke,
                       paths_file=a.paths, cores=a.cores)
-        hc.run_models(cfg, steps=["outputs"], split=a.split, smoke=smoke, paths_file=a.paths, cores=a.cores)
-    else:
-        hc.run_models(cfg, models=models, steps=steps, split=a.split, seeds=seeds, smoke=smoke, paths_file=a.paths, cores=a.cores)
 
 
 def run_heldout_main(argv=None):

@@ -1,6 +1,7 @@
 import os
 
 import numpy as np
+import pandas as pd
 import pytest
 
 import hiddencredit as hc
@@ -84,3 +85,51 @@ def test_shared_config_copy_identical():
             for fn in fs:
                 rel = os.path.relpath(os.path.join(dp, fn), src)
                 assert filecmp.cmp(os.path.join(src, rel), os.path.join(dst, rel), shallow=False), rel
+
+
+def test_heldout_split_outputs_and_handover(tmp_path):
+    """[2026-11-30] split 'heldout': per-fold tables of the fitted models, then the hand-over SNP x peak file"""
+    f = models_config(tmp_path, n_windows=120, max_iter=3)
+    hc.run_models(f, steps=("windows",))
+    hc.run_heldout(f, steps=("fit",))
+    hc.run_models(f, steps=("outputs", "handover"), split="heldout")
+    cfg = hc.read_config(f)
+    T = os.path.join(cfg["paths"]["table"], cfg["run_name"])
+    for ch in ("chr2", "chr3"):
+        u = pd.read_csv(os.path.join(T, "ho_" + ch, "fits_used.tsv"), sep="\t")
+        assert list(u.model) == ["none", "hidden", "encode", "kosoy"]
+    od = os.path.join(T, "handover")
+    assert sorted(os.listdir(od)) == ["README.txt", "outside_motif_outside_peak_summary.tsv", "snp_peak_betas.tsv.gz",
+                                      "top_outside_motif_outside_peak.tsv"]
+    b = pd.read_csv(os.path.join(od, "snp_peak_betas.tsv.gz"), sep="\t")
+    base = pd.read_csv(os.path.join(T, "ho_chr2", "snp_peak_table.tsv.gz"), sep="\t")
+    assert len(b) == len(base) and list(b.columns[:6]) == ["snp_id", "snp_key", "chrom", "pos", "ref", "alt"]
+    assert "state_hidden" not in b.columns and "post_z_none" in b.columns
+    assert b.loc[~b.chrom.isin(["chr2", "chr3"]), "beta_none_heldout"].isna().all()
+    x = b[b.chrom == "chr2"]
+    assert np.allclose(x.beta_none_heldout, x.beta_none, equal_nan=True)
+    s = pd.read_csv(os.path.join(od, "outside_motif_outside_peak_summary.tsv"), sep="\t")
+    assert list(s.columns[:4]) == ["snp_type", "rows", "post_z_none_ge3", "pip_finemap_ge0_5"] and s.rows.sum() == len(b)
+
+
+def test_membership_tables():
+    par = dict(state_names=["P1_a", "P2_b", "P3_free"])
+    cfg = dict(states=dict(label_source="encode", init_from=dict(model="encode"),
+                           starts=[dict(name="a", prior_labels=["A"]), dict(name="b", prior_labels=["B"])]))
+    P = np.array([[0.1, 0.8, 0.05, 0.05], [0.7, 0.1, 0.15, 0.05], [0.2, 0.1, 0.1, 0.6], [0.3, 0.3, 0.3, 0.1]])
+    cs = pd.DataFrame(dict(peak=[f"p{i}" for i in range(1, 5)], chrom="chr1", split="train", label=["A", "B", "B", "C"]))
+    for k in range(4):
+        cs[f"p_state{k}"] = P[:, k]
+    pl = pd.DataFrame(dict(peak=cs.peak, p_local_encode=[0.9, 0.2, 0.5, 0.4]))
+    m = hc.membership_tables("semi", cfg, par, cs, None, pl)
+    o = m["per_cre"]
+    assert list(o.label_seed_state[:3]) == ["P1_a", "P2_b", "P2_b"] and pd.isna(o.label_seed_state[3])
+    assert list(o.semi_state_if_local) == ["P1_a", "P2_b", "P3_free", "P1_a"]
+    assert list(o.semi_map_state) == ["P1_a", "null", "P3_free", "null"]
+    assert list(o.membership) == ["same as label", "same as label", "changed", "no seed state"]
+    assert list(o.encode_p_local) == [0.9, 0.2, 0.5, 0.4]
+    s = m["summary"]
+    assert list(s.columns) == ["subset", "label_encode", "seed_state", "semi_state", "n", "row_pct"]
+    a = s[(s.subset == "all CREs (state if local)") & (s.label_encode == "B")]
+    assert list(a.n) == [0, 1, 1] and list(a.row_pct) == [0, 50, 50]
+    assert hc.membership_tables("h", dict(states=dict(label_source="encode", starts=[dict(name="x", up=["AP-1"])])), par, cs, None) is None

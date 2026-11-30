@@ -22,5 +22,7 @@ export R_LIBS_USER=/projectnb/cepinet/users/shong852/env/env_R_4.5.2
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 cd $REPO
 echo "host $(hostname) | job ${JOB_ID}.${SGE_TASK_ID:-} | STEPS=$STEPS | $(date)"
-Rscript r/scripts/run_models.R --config $CONFIG --paths $PATHS --steps ${STEPS:?pass -v STEPS=windows|fit|outputs} --seeds ${SEEDS:-1} ${SMOKE:+--smoke}
+# SPLIT (primary | ho_<chr> | heldout) and MODELS (colon-separated: qsub -v splits on commas) are optional.
+Rscript r/scripts/run_models.R --config $CONFIG --paths $PATHS --steps ${STEPS:?pass -v STEPS=windows|fit|outputs|handover} \
+  --seeds ${SEEDS:-1} ${SMOKE:+--smoke} ${SPLIT:+--split $SPLIT} ${MODELS:+--model ${MODELS//:/,}} --cores ${NSLOTS:-1}
 status=$?; echo "end $(date) exit ${status}"; exit ${status}

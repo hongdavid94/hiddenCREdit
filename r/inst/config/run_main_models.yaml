@@ -92,6 +92,12 @@ models:
     fit: {max_iter: 40, patience: none}
 outputs:
   split: primary
+  models: [none, encode, kosoy, semisup6, hidden6]   # per-fold tables: these models, where a finished fit exists
+  handover:                        # step "handover": one SNP x peak file for the WTC11 allelic-imbalance comparison
+    dir: handover_wtc11
+    file: snp_peak_betas_main_run.tsv.gz
+    base_split: ho_chr22           # every column from the chr22-fold fits; *_heldout columns from each SNP's own fold
+    main_model: none               # post_z_none; the strong-SNP summaries use |post_z_none| >= 3 and SuSiE PIP >= 0.5
   theta_bootstrap: false
 heldout:
   chrs: [chr22, chr16, chr11, chr6, chr1]

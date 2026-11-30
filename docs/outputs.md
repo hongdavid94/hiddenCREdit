@@ -106,6 +106,41 @@ The column order is fixed and tested; `snp_peak_columns(models)` returns it. Wit
 
 `peak_id`, `chrom`, `start`, `end` (source coordinates, BED), `peak_region`, `centre`, `state_hidden`, `p_state_hidden` (main model), `J` (SNPs in the window), `openness`, `resid_sd`, `in_peak_share`, `n_motif_sites`, `label_encode_raw`, `label_encode`, `label_kosoy_raw`, `label_kosoy`, `distance_to_tss`, `p_local_<model>` … (model order), `split` (train or test).
 
+## Held-out folds: one folder per fold (`--split ho_<chr>` or `--split heldout`)
+
+The main run has no all-data fit: its tables come from the held-out fits. `run_models.R --steps outputs --split ho_<chr>` writes every table above for one fold to `<paths.table>/<run name>/ho_<chr>/`; `--split heldout` does every fold of `heldout.chrs` in turn. Without `--model`, the tables cover the models of `outputs.models` (main run: none, encode, kosoy, semisup6, hidden6) that have a finished fit on that fold; the others are left out with a message (main run: semisup6 only on chr22 and chr16; hidden6 nowhere). The SuSiE fit is split-independent, so one fit serves every fold.
+
+## `<model>_vs_<label>_membership.tsv.gz` (+ `_summary.tsv`): label-seeded hidden states
+
+Written for every hidden-state model whose states start from label groups (`states.starts[i].prior_labels`; in the main run `semisup6`: states P1–P5 seeded by the five ENCODE groups, P6 free), so `semisup6_vs_encode_membership.tsv.gz`.
+
+- **Layperson.** semisup6 was told each region's ENCODE kind only as a hint. This file shows, region by region, whether it kept the group its kind pointed to or moved to another one.
+- **Bioinformatician.** "State if local" = the most likely non-null state (argmax of p_state1..K), i.e. the group the CRE belongs to if it is under local control; "map state" also allows the null state. `membership` compares the state if local with the seed state of the CRE's label.
+
+| Column | Meaning |
+|---|---|
+| `peak_id`, `chrom`, `split` | the CRE; train or test in this fold |
+| `label_<source>`, `label_seed_state` | its label (e.g. ENCODE group) and the state that label seeded |
+| `<init>_p_local` | P(local control) in the model the fit started from (`states.init_from`; e.g. `encode_p_local`) |
+| `<model>_p_null`, `<model>_p_<state>` … | the fit's state probabilities |
+| `<model>_p_local` | 1 − P(null) |
+| `<model>_state_if_local`, `<model>_p_that_state_given_local` | most likely non-null state, and its probability given local control |
+| `<model>_map_state` | most likely state including null |
+| `membership` | `same as label`, `changed`, or `no seed state` (a label no state was seeded from) |
+
+`_summary.tsv`: label × state-if-local counts (`n`) and row percentages (`row_pct`), for all CREs and for CREs with `<model>_p_local` ≥ 0.5.
+
+## Hand-over SNP × peak file (`--steps handover`; `<paths.table>/<run name>/<outputs.handover.dir>/`)
+
+One file for comparisons outside the pipeline (main run: `handover_wtc11/snp_peak_betas_main_run.tsv.gz`, for the WTC11 allelic-imbalance comparison). Needs the outputs step of every fold first.
+
+- **Layperson.** One table with every DNA letter near every switch, and each model's estimate of its effect. For letters on the five test chromosomes, it also gives the estimate from the model that never saw that chromosome while learning.
+- **Bioinformatician.** All columns come from the base fold's `snp_peak_table.tsv.gz` (`outputs.handover.base_split`; main run `ho_chr22`), minus that fold's hidden-state columns, plus `chrom`, `pos`, `ref`, `alt` (parsed from `snp_key`), `post_z_<main_model>` = β / SD, and `beta_<model>_heldout`, `sd_beta_<model>_heldout` for SNPs on a held-out chromosome, taken from the fold that held that chromosome out (NA elsewhere). Doubles are rounded to 6 significant digits. Settings: `outputs.handover` (`dir`, `file`, `base_split`, `main_model`, `strong_post_z` = 3, `strong_pip` = 0.5, `top_n` = 200).
+
+**`delta`** (also in the SNP–peak table): the motif score of the ALT sequence minus that of the REF sequence, in bits (PWM log2 odds against background base frequencies; pseudocount 0.8 in the motif.v1 scan). Each allele's score is the best over every motif position covering the SNP, on both strands, for the matrix in `motif_id` (the best-matching matrix of the SNP's TF group). Positive: ALT matches the TF word better; negative: ALT breaks it. It is 0 when `tf_group` is `none` or `other_motif`. In the model it is the "how much" of the prior mean, mean(β) = θ[state, TF group] × δ; θ is learned, so δ alone does not give the direction of the effect.
+
+Other files of the folder: `README.txt` (column notes and the fits used); `outside_motif_outside_peak_summary.tsv` (per `snp_type`: rows, SNPs with |post_z| ≥ 3, with SuSiE PIP ≥ 0.5 and ≥ 0.9, Σ|β|, and each type's share); `top_outside_motif_outside_peak.tsv` (the `top_n` `no_motif_outside_peak` rows, strong in both models first, then by SuSiE PIP; `both_strong` = |post_z| ≥ 3 and PIP ≥ 0.5).
+
 ## `heldout_results.tsv`: held-out chromosomes (`r/scripts/run_heldout.R`)
 
 There is one fit per model × held-out chromosome. Each fit uses every other autosome for training and scores the held-out chromosome. The models are hidden (main), encode, kosoy and the one-state baseline `none`. The chromosomes come from `heldout.chrs` (default chr22, chr16, chr11, chr6, chr1, small to large); each becomes the split `ho_<chr>`. The older splits `primary` (chr8 + chr9) and `second` (chr3 + chr5 + chr11) are retired (2026-11-25): do not use them for new results; they remain in the config only so old fits can be re-read.

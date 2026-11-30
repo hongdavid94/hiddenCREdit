@@ -19,11 +19,12 @@ run_models(
 \arguments{
 \item{config}{Path of a config with a \code{models:} section (e.g. \code{config/run_main_models.yaml}).}
 
-\item{models}{Model names (default: all in the config).}
+\item{models}{Model names (default: all in the config; for the outputs step alone, the models of
+\code{outputs.models} that have a finished fit on the split).}
 
-\item{steps}{Any of "windows", "fit", "outputs".}
+\item{steps}{Any of "windows", "fit", "outputs", "handover".}
 
-\item{split}{Held-out split for the fits.}
+\item{split}{Split of the fits: "primary", "ho_<chr>" (one held-out fold), or "heldout" (every fold of heldout.chrs).}
 
 \item{seeds}{Random starts per model (the best training log-likelihood is used in the outputs).}
 
@@ -38,5 +39,6 @@ Invisibly, the list of model configs.
 }
 \description{
 Reads the config once per model (\code{read_config(model = )}); all models share one window file. Steps: "windows"
-(build it), "fit" (one fit per model x seed, with per-variant posteriors), "outputs" (the module-6 tables).
+(build it), "fit" (one fit per model x seed, with per-variant posteriors), "outputs" (the module-6 tables), "handover"
+(one SNP x peak file over all held-out folds, from their outputs; \code{write_handover()}).
 }
