@@ -1,0 +1,103 @@
+# run_main_models.yaml -- THE MAIN RUN (2026-11-30): motif.v1 + model.v1, MHC excluded. Every result in the project
+# description refers to this configuration (it was called "v5f" during development; history in
+# project_mini/project-description/20261130_log_what-we-tried.md).
+#   Data rules:
+#   1. LD-consistency filter before any fit: in each window, near-copy SNP pairs (|r| >= 0.9 in the borrowed LD) whose z
+#      differ by 3 or more: restore the sign of a strand-ambiguous flipped SNP, otherwise remove the SNP.
+#   2. Unreliable reference LD: a region is dropped only if it is known a priori to have reference-LD problems AND a
+#      model-free z-vs-LD check shows excess contradictions there. Today this holds for the MHC only (24.6% of its windows
+#      flagged, 11x the rest of the genome; the 8p23.1 and 17q21.31 inversions show no excess). Dropped = whole CREs
+#      (centre in the region), from training AND testing (window.exclude_regions; 328 CREs).
+#   Models (held-out comparison against the baseline `none`, five folds chr22 / chr16 / chr11 / chr6 / chr1):
+#      encode / kosoy (fixed CRE labels) -> semisup6 (labels seed the states and hint membership; starts from the encode
+#      fit) -> hidden6 (no label anywhere: membership, starts and covariates are label-free; random starts).
+#      hidden6 starts: a screen of 5 random starts x 40 iterations (model hidden6screen, seeds 1-5); the full hidden6 fit
+#      then uses the seed with the best training objective (and the second best, to check that states agree).
+name: main_models
+fit:
+  max_iter: 1500
+  tol: 1.0e-9
+  monotone_eta: 0
+  max_backtracks: 4
+  patience: 50
+  patience_tol: 1.0e-5
+likelihood:
+  sigma2_cap: 1
+ld:
+  consistency_filter: true         # near-copy pair check per window, before any fit (module_windows.R)
+  consistency_r_tight: 0.9
+  consistency_gap: 3
+  consistency_restore_flip: true
+window:
+  exclude_regions: ["chr6:28510120-33480577"]   # MHC (GRC definition, hg38): dropped whole, train and test
+include:
+  - pkg:config/modules/motif/motif_v1_fpr1e5.yaml
+  - pkg:config/modules/ld/mix_EUR50_AMR25_AFR25_lam0.002.yaml
+  - pkg:config/modules/windows/kosoy_all_2kb.yaml
+  - pkg:config/modules/engine/gaussian_em.yaml
+  - pkg:config/modules/benchmark/default.yaml
+label_sources:
+  encode:
+    table: cres
+    column: label_ENCODE
+    collapse: {PLS: Promoter, CA-H3K4me3: Promoter, pELS: Enhancer, dELS: Enhancer, CA-CTCF: CTCF_bound,
+               CA: Other_open, CA-TF: Other_open, TF: Other_open, unlabeled: Unlabeled}
+    groups: [Promoter, Enhancer, CTCF_bound, Other_open, Unlabeled]
+    ref: auto
+    unmapped: Unlabeled
+  kosoy:
+    table: kosoy_peakinfo
+    id_column: PeakID
+    column: annotationSimple
+    collapse: {Promoter: Promoter, "5' UTR": Promoter, Intron: Intron, Exon: Other_genic, "3' UTR": Other_genic,
+               Downstream: Other_genic, Distal Intergenic: Distal_intergenic}
+    groups: [Promoter, Intron, Other_genic, Distal_intergenic]
+    ref: auto
+    unmapped: error
+models:
+  encode:
+    include: [pkg:config/modules/cre/labels_encode.yaml]
+    states: {theta_family_sd: 0.05, theta_family_map: /projectnb/cepinet/users/shong852/investigation/20261123_motif-scan/output/table/motifv1_tfgroup_family.tsv, shared_nontf_w: true}
+    prior: {covariates: [openness, log_J]}
+  kosoy:
+    include: [pkg:config/modules/cre/labels_kosoy.yaml]
+    states: {theta_family_sd: 0.05, theta_family_map: /projectnb/cepinet/users/shong852/investigation/20261123_motif-scan/output/table/motifv1_tfgroup_family.tsv, shared_nontf_w: true}
+    prior: {covariates: [openness, log_J]}
+  semisup6:                        # labels seed states 1-5 and hint membership; starts from the encode fit
+    include: [pkg:config/modules/cre/hidden_seeded.yaml]
+    states:
+      init_from: {model: encode, seed: 1}
+      theta_family_sd: 0.05
+      theta_family_map: /projectnb/cepinet/users/shong852/investigation/20261123_motif-scan/output/table/motifv1_tfgroup_family.tsv
+  hidden6:                         # label-free: same structure as semisup6 (equal budgets, shared non-TF w, tied openness /
+    include: [pkg:config/modules/cre/hidden_seeded.yaml]   # log J, shrinkage), but no label in membership, no label starts, random starts
+    states:
+      semi_supervised: false       # check_no_labels() then stops if any label reaches the fit
+      informative_seeds: 0         # every seed starts random (exp(N(0, random_sd)) per class, projected to equal budgets)
+      starts: []
+      start_prior_strength: 0
+      theta_family_sd: 0.05
+      theta_family_map: /projectnb/cepinet/users/shong852/investigation/20261123_motif-scan/output/table/motifv1_tfgroup_family.tsv
+    prior: {covariates: [openness, log_J], include_labels: false}
+  hidden6screen:                   # the start screen for hidden6: identical model, 40 iterations, no patience stop
+    include: [pkg:config/modules/cre/hidden_seeded.yaml]
+    states:
+      semi_supervised: false
+      informative_seeds: 0
+      starts: []
+      start_prior_strength: 0
+      theta_family_sd: 0.05
+      theta_family_map: /projectnb/cepinet/users/shong852/investigation/20261123_motif-scan/output/table/motifv1_tfgroup_family.tsv
+    prior: {covariates: [openness, log_J], include_labels: false}
+    fit: {max_iter: 40, patience: none}
+outputs:
+  split: primary
+  theta_bootstrap: false
+heldout:
+  chrs: [chr22, chr16, chr11, chr6, chr1]
+  baseline:
+    include: [pkg:config/modules/cre/none.yaml]
+    states: {theta_family_sd: 0.05, theta_family_map: /projectnb/cepinet/users/shong852/investigation/20261123_motif-scan/output/table/motifv1_tfgroup_family.tsv}
+    prior: {covariates: [openness, log_J]}
+  posteriors: true
+  B: 1000

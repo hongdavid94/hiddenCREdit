@@ -1,0 +1,15 @@
+# MODULE 5 -- engine susie_rss: SuSiE-RSS per window on the same z and R (susieR 0.14.2: L = 10, n = 93,
+# estimate_s_rss). prior_weights: none = the baseline "SuSiE-RSS without TF prior"; or a class -> weight map (untested).
+engine: susie_rss
+likelihood:
+  n_eff: 93
+susie:
+  L: 10
+  use_n: true
+  estimate_s_rss: true
+  coverage: 0.95
+  min_abs_corr: 0.5
+  max_iter: 100
+  prior_weights: none
+states:
+  mode: none                 # SuSiE has no CRE states

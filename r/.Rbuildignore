@@ -1,0 +1,10 @@
+^\.git$
+^\.gitignore$
+^output$
+^data$
+^scripts$
+^README\.md$
+^.*\.Rproj$
+^\.Rproj\.user$
+^.*\.tar\.gz$
+^.*\.Rcheck$

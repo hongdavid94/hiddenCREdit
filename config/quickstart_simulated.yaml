@@ -1,0 +1,36 @@
+# QUICKSTART on simulated data (no input files needed): the three default models (hidden = main; encode, kosoy) on one
+# simulated window file, then the module-6 outputs. A few minutes on one core:
+#   Rscript r/scripts/run_models.R --config config/quickstart_simulated.yaml --steps windows,fit,outputs
+# Outputs: output/quickstart/fits/ and output/quickstart/table/quickstart_sim/.
+# Swap a module by editing one line: engine (gaussian_em | susie_rss), states.K, simulation.n_groups.
+name: quickstart_sim
+include:
+  - pkg:config/modules/engine/gaussian_em.yaml
+  - pkg:config/modules/benchmark/default.yaml
+paths:
+  root: "."
+  output: output/quickstart
+variants:
+  source: simulated
+window:
+  half_bp: 2000
+simulation: {n_windows: 400, J: 12, seed: 1, n_groups: 2}
+likelihood: {z_scale: correlation}   # the unit of every beta in the outputs
+fit: {max_iter: 40}
+label_sources:
+  kosoy: {table: cres, id_column: peak, column: annotationSimple}   # simulated CREs carry the Kosoy annotation
+models:                      # hidden = the main model; encode and kosoy = comparisons
+  hidden:
+    include: [pkg:config/modules/cre/hidden.yaml]
+    states: {K: 2}
+    scale: {covariates: [openness]}
+    prior: {covariates: [openness], include_labels: false}
+  encode:
+    include: [pkg:config/modules/cre/labels_encode.yaml]
+    scale: {covariates: [openness, label]}
+    prior: {covariates: [openness], include_labels: true}
+  kosoy:
+    include: [pkg:config/modules/cre/labels_kosoy.yaml]
+    scale: {covariates: [openness, label]}
+    prior: {covariates: [openness], include_labels: true}
+heldout: {chrs: [chr2, chr3], B: 200}   # simulated windows sit on chr1..chr10

@@ -1,0 +1,19 @@
+# MODULE 4 (CRE setting) -- model "kosoy": observed Kosoy peak annotation (4 groups; POSITION-based, not a functional state), supervised (labels mode, not hidden).
+# Each CRE's label picks its parameter row; only "under local genetic control or not" is hidden. Labels differ only in
+# composition (equal total variance); overall size comes from the scale covariates, which include the label.
+states:
+  mode: labels
+  label_source: kosoy        # label_sources.kosoy: annotationSimple -> Promoter (+5' UTR) | Intron | Other_genic | Distal_intergenic
+  ref_class: flank_nomotif
+  equal_total_variance: true
+  theta_on: true
+  theta_shrink_sd: 0.05      # ridge: theta[label, tf_group] ~ N(theta_bar[tf_group], 0.05^2); none = no shrinkage
+  logw_shrink_sd: 0.5        # ridge: log w[label, class] ~ N(log w_bar[class], 0.5^2)
+  scale_tier_tol: 2
+scale:
+  covariates: [openness, resid_sd, log_J, in_peak_share, label]
+  ridge: 1.0e-3
+prior:
+  covariates: [openness, log_J, log1p_motif_sites]
+  include_labels: true
+  ridge: 1.0e-3

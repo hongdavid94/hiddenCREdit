@@ -1,0 +1,19 @@
+# MODULE 1 (motif) -- motif.v1 (built 2026-11-25; named motif.v1 on 2026-11-30).
+# 615 matrices in 324 TF groups (V###): JASPAR 2026 CORE vertebrates + HOMER 4.10 motifs whose word no JASPAR matrix has;
+# human protein; expressed >= 1 CPM in Kosoy microglia. Two matrices share a group only if EVERY pair inside the group is
+# compatible: words alike (Ncor >= 0.55 and cor >= 0.75, or same protein with one word inside the other) AND the same
+# TFClass DNA-binding-domain class (complete linkage, so no A-B-C chains). 436 matrices of non-expressed proteins form
+# "other_motif"; 5 negative-control groups. Cutoff: genome-calibrated FPR 1e-5 per matrix.
+# Built by investigation/20261123_motif-scan/script/04_build_motif_list.py; scanned by 01_motif_scan.py (LIST=motifv1).
+# The scan used for model fits ran without peak-window site counts (sites: false), so the covariate log1p_motif_sites
+# is not available; per-peak site counts for descriptive work are in output/work/peak_site_counts_motifv1.parquet.
+motif:
+  method: jaspar_scan
+  list: motifv1              # reads matrices_motifv1.tsv, variant_class_motifv1.parquet, variant_hits_1e4_motifv1.parquet in paths.motif_work
+  cutoff: "1e5"
+  smoke: false
+  peak_counts: same
+  tf_groups: all
+  groups: {}
+  negative_controls_as_classes: false
+  scan: {bg_n: 3000, bg_len: 4001, bg_seed: 7, sites: false}

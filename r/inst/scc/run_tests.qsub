@@ -1,0 +1,19 @@
+#!/bin/bash -l
+#$ -P cepinet
+#$ -N cqem_tests
+#$ -pe omp 2
+#$ -l mem_per_core=4G
+#$ -l h_rt=1:00:00
+#$ -j y
+#$ -o /projectnb/cepinet/users/shong852/github/hiddenCREdit/output/log/
+# EXAMPLE for the BU SCC (David's paths). Edit -P, -o, REPO and PATHS for your own account. Make the log folder first.
+# Package tests on simulated data (no inputs needed) and R CMD check.   qsub r/inst/scc/run_tests.qsub
+REPO=/projectnb/cepinet/users/shong852/github/hiddenCREdit
+type module >/dev/null 2>&1 || source /usr/local/lmod/8.7.12/init/bash
+module load gcc/12.2.0 R/4.5.2
+export LD_PRELOAD="$(g++ -print-file-name=libstdc++.so.6)"
+export R_LIBS_USER=/projectnb/cepinet/users/shong852/env/env_R_4.5.2
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 _R_CHECK_FORCE_SUGGESTS_=false
+mkdir -p $REPO/output/check && cd $REPO/output/check
+Rscript $REPO/tools/sync_shared.R && R CMD build --no-build-vignettes $REPO/r && R CMD check --no-manual *.tar.gz
+status=$?; echo "end $(date) exit ${status}"; exit ${status}

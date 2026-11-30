@@ -1,0 +1,12 @@
+# MODULE 1 (motif) -- GENERIC: a per-SNP motif hit table + a motif -> TF-group map (any grouping, any number of groups).
+#   paths.motif_hits       snp_key, motif_id, delta, p (or p_ref/p_alt) and/or score (or s_ref/s_alt) [, allele, hit_1e5, hit_1e4]
+#   paths.motif_group_map  motif_id, tf_group   (motifs not in the map, or with an empty tf_group, count as other_motif)
+#   paths.motif_peak_sites optional: peak_id, tf_group, n  (needed only for the covariate log1p_motif_sites)
+# Per SNP: the best mapped hit (smallest p) gives its TF group. Tables from the current scan: scan_to_hits_map(), or
+# motif_scan.py --matrix-hits (one row per SNP x matrix, so matrices can be regrouped freely).
+motif:
+  method: hits_map
+  cutoff: "1e5"              # selects the hit column hit_1e5 when hit_column is auto
+  hit_column: auto           # auto: hit_<cutoff> if present, else every row is a hit; or a column name
+  tf_groups: all
+  groups: {}

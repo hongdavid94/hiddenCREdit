@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-24 -24 1712 774" width="1712" height="774" role="img" aria-label="hiddenCREdit pipeline, modules and swappable settings"><rect x="-24" y="-24" width="1712" height="774" fill="#F7F5F0"/>
+<defs>
+<marker id="pm-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:#3F4A5A"/></marker>
+</defs>
+<g style="fill:none; stroke:#3F4A5A; stroke-width:3">
+<path d="M252,70 H290 V330 H252" />
+<path d="M290,105 H326" marker-end="url(#pm-ah)" />
+<path d="M252,360 H816" marker-end="url(#pm-ah)" />
+<path d="M252,390 H300 V610" />
+<path d="M252,610 H326" marker-end="url(#pm-ah)" />
+<path d="M760,600 H790 V360" />
+<path d="M760,60 H1180 V340 H1196" marker-end="url(#pm-ah)" />
+<path d="M1140,360 H1160 V460 H1196" marker-end="url(#pm-ah)" />
+<path d="M1310,100 V125 H1551 V100" />
+<path d="M1425,125 V146" marker-end="url(#pm-ah)" />
+<path d="M1425,250 V296" marker-end="url(#pm-ah)" />
+<path d="M1431,520 V566" marker-end="url(#pm-ah)" />
+</g>
+<g style="fill:#3F4A5A"><circle cx="290" cy="105" r="6"/><circle cx="300" cy="610" r="6"/><circle cx="790" cy="360" r="6"/><circle cx="1425" cy="125" r="6"/></g>
+<g style="fill:#ECE7DC; stroke:#D6CFC0; stroke-width:2">
+<rect x="2" y="20" width="250" height="100" rx="14"/>
+<rect x="2" y="300" width="250" height="100" rx="14"/>
+<rect x="2" y="560" width="250" height="100" rx="14"/>
+<rect x="1200" y="10" width="220" height="90" rx="14"/>
+</g>
+<g style="fill:#FDFCF9; stroke:#1F6F7A; stroke-width:4">
+<rect x="330" y="10" width="430" height="190" rx="14"/>
+<rect x="330" y="500" width="430" height="200" rx="14"/>
+<rect x="820" y="215" width="320" height="255" rx="14"/>
+<rect x="1440" y="10" width="222" height="90" rx="14"/>
+<rect x="1270" y="150" width="310" height="100" rx="14"/>
+<rect x="1200" y="570" width="462" height="152" rx="14"/>
+</g>
+<rect x="1200" y="300" width="462" height="220" rx="14" style="fill:#14213D; stroke:#1F6F7A; stroke-width:4"/>
+<g style="font-family:'Space Grotesk',Arial,sans-serif; font-weight:700; font-size:26px; fill:#14213D">
+<g text-anchor="middle">
+<text x="127" y="62">Motif database</text>
+<text x="127" y="342">caQTL data</text>
+<text x="127" y="602">LD matrices</text>
+<text x="1310" y="48">Known labels</text>
+<text x="1551" y="48">Hidden states</text>
+</g>
+<text x="352" y="48">① Motif → per-SNP data</text>
+<text x="352" y="538">② LD module → best LD</text>
+<text x="842" y="252">③ cis-caQTL windows</text>
+<text x="1290" y="186">④ CRE setting</text>
+<text x="1222" y="338" style="fill:#F3EFE6">⑤ Model · fine-mapping</text>
+<text x="1222" y="604" style="fill:#1F6F7A">⑥ Outputs</text>
+</g>
+<g style="font-family:Inter,Arial,sans-serif; font-size:20px; fill:#3F4A5A">
+<g text-anchor="middle">
+<text x="127" y="94">JASPAR</text>
+<text x="127" y="374">Kosoy, microglia</text>
+<text x="127" y="634">1000 Genomes</text>
+<text x="1310" y="82">ENCODE / Kosoy</text>
+<text x="1551" y="82" style="fill:#B5561C">⇄ K (default 6)</text>
+</g>
+<text x="352" y="82">in/out of a motif · TF group · δ</text>
+<text x="352" y="122" style="fill:#B5561C">⇄ motif list and cutoff (default FPR 1e-5)</text>
+<text x="352" y="152" style="fill:#B5561C">⇄ motif → TF group map (any number)</text>
+<text x="352" y="182" style="fill:#B5561C">⇄ or any per-SNP hit table</text>
+<text x="352" y="572">½ EUR + ¼ AMR + ¼ AFR, λ = 0.002</text>
+<text x="352" y="602">picked by null log-likelihood</text>
+<text x="352" y="642" style="fill:#B5561C">⇄ panel mix: 8 options</text>
+<text x="352" y="672" style="fill:#B5561C">⇄ shrinkage λ: 0.002 | 0.01</text>
+<text x="842" y="286">z and R, ±2 kb of each CRE</text>
+<text x="842" y="314">z on the correlation scale</text>
+<text x="842" y="348" style="fill:#B5561C">⇄ half-width (default 2 kb)</text>
+<text x="842" y="390" style="font-style:italic">fine-mapped later, in ⑤</text>
+<text x="842" y="432">✕ undefined LD → dropped</text>
+<text x="842" y="458">✕ invalid window → stop</text>
+<text x="1290" y="226" style="fill:#B5561C; font-size:18px">⇄ hidden (main) | ENCODE | Kosoy</text>
+<g style="fill:#F3EFE6">
+<text x="1222" y="376">β ~ N( θ[state, group] · δ ,</text>
+<text x="1300" y="404">s_CRE · w[state, group] )</text>
+<text x="1222" y="438">z ~ N( √n R β, R ),  n = 93</text>
+</g>
+<text x="1222" y="476" style="fill:#F0A35E">⇄ engine: Gaussian EM | SuSiE-RSS</text>
+<text x="1222" y="504" style="fill:#F0A35E">⇄ shrinkage strength: one value now</text>
+<text x="1222" y="634" >effects: CRE state × TF group</text>
+<text x="1250" y="658" >(size w, direction θ)</text>
+<text x="1222" y="684" >hidden states vs ENCODE, Kosoy · SNP–peak</text>
+<text x="1222" y="710" >table · held-out chr · count workbooks</text>
+</g>
+<g style="font-family:Inter,Arial,sans-serif; font-size:20px; fill:#3F4A5A">
+<rect x="830" y="530" width="26" height="20" rx="4" style="fill:#ECE7DC; stroke:#D6CFC0; stroke-width:2"/>
+<text x="868" y="547">fixed input</text>
+<rect x="830" y="566" width="26" height="20" rx="4" style="fill:#FDFCF9; stroke:#1F6F7A; stroke-width:4"/>
+<text x="868" y="583">module (numbered)</text>
+<text x="830" y="621" style="fill:#B5561C">⇄ setting you can swap</text>
+<text x="830" y="655">✕ safeguard</text>
+
+</g>
+</svg>

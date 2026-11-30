@@ -1,0 +1,33 @@
+# MODULE 4 (CRE setting) -- model "hidden" (Option 3): K hidden TF-composition programs + a null state, no known CRE label anywhere
+# (not as state, not in the scale or prior covariates; labels only interpret the states afterwards). Programs differ
+# ONLY in composition w[k, class] and direction theta[k, tf_group]; w[k, flank_nomotif] = 1 and equal total variance
+# across programs, so a program cannot be a small / medium / large effect tier. K = 6 first, then 4 and 8.
+states:
+  mode: programs
+  label_source: encode       # NOT used by the fit: only to annotate cre_states for interpretation (module 6)
+  semi_supervised: false     # true would allow labels in the covariates (then the model is no longer label-free)
+  K: 6
+  ref_class: flank_nomotif
+  equal_total_variance: true
+  theta_on: true
+  theta_shrink_sd: none
+  logw_shrink_sd: none
+  informative_seeds: 2       # seeds 1-2 use the starts below (seed 2 jittered); seeds 3+ start fully random
+  start_fold: 4
+  start_jitter_sd: 0.3
+  random_sd: 0.7
+  starts:
+    - name: myeloid_identity
+      up: [PU.1-like, IRF, C/EBP]
+    - name: stimulus
+      up: [AP-1, NF-kB, STAT]
+    - name: architectural
+      up: [CTCF]
+  scale_tier_tol: 2
+scale:
+  covariates: [openness, resid_sd, log_J, in_peak_share]   # no label: the hidden model uses no known CRE label
+  ridge: 1.0e-3
+prior:
+  covariates: [openness, log_J, log1p_motif_sites]
+  include_labels: false      # no label (labels interpret the states afterwards, module 6)
+  ridge: 1.0e-3

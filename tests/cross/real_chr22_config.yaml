@@ -1,0 +1,9 @@
+# Code-path and equivalence check on a FEW real chr22 windows (not a result; outputs never committed). Needs David's
+# paths file (config/paths_scc_example.yaml) and the chr22 motif smoke files. Run by real_chr22.sh.
+name: real_chr22
+include:
+  - pkg:config/modules/motif/motif_v1_fpr1e5.yaml
+  - pkg:config/modules/ld/mix_EUR50_AMR25_AFR25_lam0.002.yaml
+  - pkg:config/modules/windows/kosoy_all_2kb.yaml
+motif: {smoke: true, peak_counts: full}
+variants: {chromosomes: [chr22], max_peaks: 30}

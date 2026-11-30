@@ -1,0 +1,12 @@
+# MODULE 5 (model; fine-mapping happens here) -- engine gaussian_em (model.v1): beta_j ~ N(theta[state,tf_group] delta_j,
+# s_r w[state,class]), log s_r = gamma' x_r, RSS likelihood z ~ N(sqrt(n) R beta, R), n = 93, correlation scale.
+engine: gaussian_em          # gaussian_em | susie_rss (registry "engine")
+likelihood:
+  n_eff: 93
+  z_scale: correlation       # z | correlation (z* = sqrt(n) z / sqrt(n - 2 + z^2))
+  sigma2_floor: 1.0e-6
+  sigma2_cap: none
+fit:
+  max_iter: 400
+  tol: 1.0e-7
+  cm_cycles: 2

@@ -1,0 +1,48 @@
+# Cross-language cases for the 2026-11-25 engine fix (equal budgets under the w bounds, shared non-TF w, tied prior
+# covariates, label-seeded starts). Same windows as cross_config.yaml (gen_fixtures.R). w_max is set low (5) so that a
+# state pushes a TF group to the bound and the active-set solve is exercised.
+name: crossfix
+include:
+  - pkg:config/modules/engine/gaussian_em.yaml
+  - pkg:config/modules/benchmark/default.yaml
+variants:
+  source: exchange
+window:
+  half_bp: 2000
+likelihood: {z_scale: correlation}
+fit: {max_iter: 12}
+label_sources:
+  kosoy: {table: cres, id_column: peak, column: annotationSimple}
+outputs:
+  finemap: false
+models:
+  bound:                         # equal-total under a binding w_max: active-set rows
+    include: [pkg:config/modules/cre/hidden.yaml]
+    states: {K: 3, w_max: 5}
+    scale: {covariates: [openness, resid_sd, log_J, in_peak_share]}
+    prior: {covariates: [openness, log_J, log1p_motif_sites], include_labels: false}
+  shared:                        # shared non-TF w + tied prior covariate + ridges
+    include: [pkg:config/modules/cre/hidden.yaml]
+    states: {K: 3, w_max: 8, shared_nontf_w: true, theta_shrink_sd: 0.05, logw_shrink_sd: 0.5}
+    likelihood: {sigma2_cap: 1}
+    scale: {covariates: [openness, resid_sd, log_J, in_peak_share]}
+    prior: {covariates: [openness, log_J], include_labels: false, tied_covariates: [openness]}
+  seeded:                        # label-seeded starts (semi-supervised on purpose), incl. the reference label
+    include: [pkg:config/modules/cre/hidden.yaml]
+    states:
+      K: 3
+      semi_supervised: true
+      start_prior_strength: 2
+      shared_nontf_w: true
+      starts:
+        - {name: promoter, up: [TG_1], prior_labels: [Promoter]}
+        - {name: enhancer, up: [TG_2], prior_labels: [Enhancer]}
+        - {name: other, up: [TG_3], prior_labels: [Unlabeled]}
+    scale: {covariates: [openness]}
+    prior: {covariates: [openness], include_labels: true, tied_covariates: [openness]}
+  encode:                        # labels mode, equal total with the log-w ridge, under a binding w_max
+    include: [pkg:config/modules/cre/labels_encode.yaml]
+    states: {w_max: 5}
+    scale: {covariates: [openness, label]}
+    prior: {covariates: [openness], include_labels: true}
+heldout: {chrs: [chr2], B: 100}

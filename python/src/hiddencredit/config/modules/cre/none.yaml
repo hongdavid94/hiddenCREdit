@@ -1,0 +1,13 @@
+# MODULE 4 (CRE setting) -- baseline: one non-null state, no labels (one effect state for every CRE + the covariate scale s_r).
+# The reference for held-out gains.
+states:
+  mode: none
+  ref_class: flank_nomotif
+  theta_on: true
+scale:
+  covariates: [openness, resid_sd, log_J, in_peak_share]
+  ridge: 1.0e-3
+prior:
+  covariates: [openness, log_J, log1p_motif_sites]
+  include_labels: false
+  ridge: 1.0e-3

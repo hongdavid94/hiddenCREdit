@@ -1,0 +1,63 @@
+# hiddenCREdit shares CODE ONLY. Data, fits, outputs and curated lists never go into the repository.
+# ---- outputs and local data
+output/
+output/dev/
+data/
+local/                     # local-only inputs kept on disk (e.g. curated motif lists: they are data)
+**/motif_list*.tsv
+**/motif_list_rationale.md
+log/
+*.log
+# ---- data formats
+*.rds
+*.RData
+*.RDa
+*.Rda
+*.rda
+*.parquet
+*.feather
+*.arrow
+*.bed
+*.bim
+*.fam
+*.pgen
+*.pvar
+*.pvar.zst
+*.psam
+*.vcf
+*.vcf.gz
+*.bgen
+*.npz
+*.npy
+*.pkl
+*.h5
+*.h5ad
+*.gz
+*.bgz
+*.zst
+*.xlsx
+*.xls
+*.csv
+# tab-separated tables are data unless they are config task lists or tiny simulated test fixtures
+*.tsv
+!config/**/*.tsv
+!r/inst/config/**/*.tsv
+!python/src/hiddencredit/config/**/*.tsv
+!tests/cross/fixtures/*.tsv
+# ---- R / build artefacts
+.Rproj.user/
+.Rhistory
+*.Rcheck/
+*.tar.gz
+r/inst/doc/
+# ---- Python
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.venv/
+# curated motif lists are data: never committed, wherever they are put (keep this block last)
+**/motif_list*.tsv
+**/motif_list_rationale.md

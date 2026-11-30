@@ -1,0 +1,5 @@
+# MODULE 3 (cis-caQTL windows) -- main: every Kosoy-tested variant within +-2 kb of the CRE centre (filter 1 only).
+variants:
+  source: kosoy_all          # kosoy_all | simulated | exchange (registry "variants")
+window:
+  half_bp: 2000

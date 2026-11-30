@@ -1,0 +1,26 @@
+#!/bin/bash -l
+#$ -P cepinet
+#$ -N cqem_models
+#$ -pe omp 8
+#$ -l mem_per_core=8G
+#$ -l h_rt=72:00:00
+#$ -j y
+#$ -o /projectnb/cepinet/users/shong852/github/hiddenCREdit/output/log/
+# EXAMPLE for the BU SCC (David's paths). Edit -P, -o, REPO and PATHS for your own account. Make the log folder first.
+# The main run (models encode, kosoy, semisup6, hidden6; held-out baseline none) of config/run_main_models.yaml:
+#   j1=$(qsub -terse -v STEPS=windows r/inst/scc/run_models.qsub)
+#   j2=$(qsub -terse -hold_jid $j1 -t 1-4 -v STEPS=fit r/inst/scc/run_models.qsub | cut -d. -f1)   # tasks 1-3 = hidden, encode, kosoy; 4 = finemap (SuSiE)
+#   qsub -hold_jid $j2 -pe omp 1 -l mem_per_core=32G -v STEPS=outputs r/inst/scc/run_models.qsub
+#   add SEEDS=1,2 for several starts, SMOKE=1 for a code check (3,000 / 1,000 windows, 5 iterations).
+REPO=/projectnb/cepinet/users/shong852/github/hiddenCREdit
+PATHS=${PATHS:-$REPO/config/paths_scc_example.yaml}
+CONFIG=${CONFIG:-$REPO/config/run_main_models.yaml}
+type module >/dev/null 2>&1 || source /usr/local/lmod/8.7.12/init/bash
+module load gcc/12.2.0 R/4.5.2
+export LD_PRELOAD="$(g++ -print-file-name=libstdc++.so.6)"
+export R_LIBS_USER=/projectnb/cepinet/users/shong852/env/env_R_4.5.2
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+cd $REPO
+echo "host $(hostname) | job ${JOB_ID}.${SGE_TASK_ID:-} | STEPS=$STEPS | $(date)"
+Rscript r/scripts/run_models.R --config $CONFIG --paths $PATHS --steps ${STEPS:?pass -v STEPS=windows|fit|outputs} --seeds ${SEEDS:-1} ${SMOKE:+--smoke}
+status=$?; echo "end $(date) exit ${status}"; exit ${status}

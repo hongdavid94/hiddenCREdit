@@ -1,0 +1,16 @@
+# MODULE 1 (motif) -- PLACEHOLDER list, so the pipeline runs before your own motif list and TF groupings are settled.
+# 9 public JASPAR 2026 CORE matrices, one per TF group: ETS (Spi1), IRF (IRF8), C/EBP (CEBPB), RUNX (Runx1), MEF2 (MEF2C),
+# AP-1 (FOS::JUN), CTCF (positive control), plus negative controls NEUROD1 and HNF4A. Files:
+#   config/examples/placeholder_motifs.tsv     scanner list ("fixed" format: class = TF group)   -> paths.motif_list
+#   config/examples/placeholder_tf_groups.tsv  motif_id -> tf_name, tf_group (for motif.method hits_map) -> paths.motif_group_map
+# Set paths.motif_list (scan) or paths.motif_group_map (hits_map) to these files in your paths YAML.
+# Replace both files with your own list and grouping; nothing else changes.
+motif:
+  method: jaspar_scan        # run the optional scan with --list placeholder_motifs.tsv; or switch to hits_map
+  list: placeholder          # scan run name (suffix of the scan's output files)
+  cutoff: "1e5"
+  smoke: false
+  tf_groups: all
+  groups: {}
+  negative_controls_as_classes: false
+  scan: {bg_n: 3000, bg_len: 4001, bg_seed: 7, sites: true, matrix_hits: true}

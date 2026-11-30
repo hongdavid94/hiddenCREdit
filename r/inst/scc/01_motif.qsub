@@ -1,0 +1,21 @@
+#!/bin/bash -l
+#$ -P cepinet
+#$ -N cqem_motif
+#$ -pe omp 8
+#$ -l mem_per_core=12G
+#$ -l h_rt=12:00:00
+#$ -j y
+#$ -o /projectnb/cepinet/users/shong852/github/hiddenCREdit/output/log/
+# EXAMPLE for the BU SCC (David's paths). Edit -P, -o, REPO and PATHS for your own account. Make the log folder first.
+# Module 1: motif scan.   qsub -v CONFIG=config/run_main_models.yaml r/inst/scc/01_motif.qsub   (smoke: a config with motif.smoke: true)
+REPO=/projectnb/cepinet/users/shong852/github/hiddenCREdit
+PATHS=${PATHS:-$REPO/config/paths_scc_example.yaml}
+type module >/dev/null 2>&1 || source /usr/local/lmod/8.7.12/init/bash   # batch jobs are non-login shells
+module load gcc/12.2.0 R/4.5.2
+export LD_PRELOAD="$(g++ -print-file-name=libstdc++.so.6)"                 # arrow needs the newer libstdc++
+export R_LIBS_USER=/projectnb/cepinet/users/shong852/env/env_R_4.5.2       # susieR lives here
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+cd $REPO
+echo "host $(hostname) | job ${JOB_ID}.${SGE_TASK_ID:-} | $(date)"
+Rscript r/scripts/01_motif.R --config ${CONFIG} --paths $PATHS
+status=$?; echo "end $(date) exit ${status}"; exit ${status}

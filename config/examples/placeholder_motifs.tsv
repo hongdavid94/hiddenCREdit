@@ -1,0 +1,10 @@
+class	tf	matrix_id	role	note
+ETS	Spi1	MA0080.7	identity	PLACEHOLDER example list: replace with your own (one public JASPAR 2026 CORE matrix per TF group)
+IRF	IRF8	MA0652.2	identity	PLACEHOLDER
+C/EBP	CEBPB	MA0466.4	identity	PLACEHOLDER
+RUNX	Runx1	MA0002.3	identity	PLACEHOLDER
+MEF2	MEF2C	MA0497.2	identity	PLACEHOLDER
+AP-1	FOS::JUN	MA0099.4	activation	PLACEHOLDER
+CTCF	CTCF	MA0139.2	architectural	PLACEHOLDER (positive control)
+control_NEUROD1	NEUROD1	MA1109.2	negative_control	PLACEHOLDER (neuronal; negative control)
+control_HNF4A	HNF4A	MA0114.5	negative_control	PLACEHOLDER (liver; negative control)

@@ -1,0 +1,30 @@
+# paths_scc_example.yaml -- David Hong's inputs on the BU SCC (project cepinet), as of 2026-11-23.
+# Read access to these folders is needed; a collaborator will usually copy the inputs and write their own paths file.
+# The investigation folders are READ ONLY for the pipeline: outputs go to `output` below.
+paths:
+  root: /projectnb/cepinet/users/shong852/github/hiddenCREdit
+  output: output/scc
+  python: /projectnb/cepinet/users/shong852/investigation/20261102_project7/env/bin/python
+  # module 1
+  genome_fasta: /projectnb/cepinet/data/genome/human.hg38.forCellRanger/refdata-gex-GRCh38-2024-A/fasta/genome.fa
+  peaks: /projectnb/cepinet/users/shong852/investigation/20261118_investigation/data/config_v1/peaks.parquet
+  variant_alleles: /projectnb/cepinet/users/shong852/investigation/20261118_investigation/data/config_v2/variant_alleles.parquet
+  motif_list: /projectnb/cepinet/users/shong852/investigation/20261123_motif-scan/input/motif_list_motifv1.tsv   # motif.v1 (data; not in the repo)
+  homer_known_motifs: /share/pkg.7/homer/4.10/install/data/knownTFs/vertebrates/known.motifs
+  rna_voom: /projectnb/cepinet/users/shong852/data/kosoy_synapse/VoomModeled_RNAseq_count_matrix_PeakInfo_DeID.RDa
+  # The finished motif.v1 scan (files *_motifv1.*) is in the motif-scan investigation; point here to re-use it instead of rescanning:
+  motif_work: /projectnb/cepinet/users/shong852/investigation/20261123_motif-scan/output/work
+  motif_table: /projectnb/cepinet/users/shong852/investigation/20261123_motif-scan/output/table
+  # module 2: the extracted unrelated-1000G genotypes (geno_all.*) and the calibration work files of find_LD
+  ld_work: /projectnb/cepinet/users/shong852/investigation/20261123_find_LD/output/work
+  psam: /projectnb/cepinet/data/genotype/1000G_GRCh38_All/all_hg38_rs.psam
+  kosoy_caqtl_dir: /projectnb/cepinet/data/QTL/microglia_NG_Panos_2022/caQTL
+  # modules 3 and 4
+  kosoy_tests: /projectnb/cepinet/users/shong852/investigation/20261118_investigation/data/config_v2/caqtl_tests_window.parquet
+  legacy_model_snps: /projectnb/cepinet/users/shong852/investigation/20261122_validation_common/output/model_snps.tsv.gz
+  cres: /projectnb/cepinet/users/shong852/investigation/20261122_validation_common/output/model_cres.tsv.gz
+  kosoy_resid: /projectnb/cepinet/users/shong852/data/kosoy_synapse/Residualized_ATACseq_count_matrix_PeakInfo_DeID.RDa
+  kosoy_peakinfo: /projectnb/cepinet/data/QTL/microglia_NG_Panos_2022/PeakInfoDetailed_210832_OCRs.csv
+  # module 6
+  kosoy_finemap: /projectnb/cepinet/data/QTL/microglia_NG_Panos_2022/caQTL_finemapping_add_allele_and_direction_BZ_2_19_21.txt
+  kosoy_variants: /projectnb/cepinet/users/shong852/investigation/20261118_investigation/data/config_v1/variants.parquet

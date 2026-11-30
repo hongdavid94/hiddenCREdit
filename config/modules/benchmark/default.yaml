@@ -1,0 +1,11 @@
+# MODULE 6 (benchmark) -- baselines and references. The one-state model is the run config "none_*"; held-out
+# chromosomes are the split section. External datasets: register a loader (register_external_dataset) and list it.
+benchmark:
+  baselines: [top_z, top_z_in_peak, abf]   # + susie_noprior via a susie_rss run with prior_weights none
+  abf_W: 5.70                # Kosoy's single-causal ABF prior variance on the z scale
+  coverage: 0.95
+  kosoy_finemap: false       # true: compare with Kosoy's released fine-mapping (paths.kosoy_finemap, paths.kosoy_variants)
+  external: []               # e.g. [alasoo_caqtl, adastra, udacha, miga_eqtl, wtc11_asatac] once loaders exist
+split:
+  primary: {test_chr: [chr8, chr9]}
+  second: {test_chr: [chr3, chr5, chr11]}

@@ -1,0 +1,11 @@
+# MODULE 2 (LD) -- CHOSEN (find_LD, 2026-11-23, 1,738,733 null vectors on all 22 chromosomes): EUR 1/2, AMR 1/4,
+# AFR 1/4 of unrelated 1000 Genomes people, lambda = 0.002. Null log-likelihood +1.70 per vector over pure AMR
+# (95% CI 1.62-1.80); inflation 1.01 (0.95-1.09). Tail still heavy (2.6% of null vectors at p < 0.001).
+ld:
+  option: mixture            # mixture | ALL (registry "ld")
+  weights: {EUR: 0.5, AMR: 0.25, AFR: 0.25}
+  lambda: 0.002              # R_lambda = (1 - lambda) R + lambda I
+  maf_min: 0.01
+  maf_rule: keep_all         # keep_all: rare-in-the-mix variants kept with no LD (identity); undefined LD dropped
+  genotypes: geno_all        # <paths.ld_work>/<genotypes>.{bed,bim,fam}: unrelated 1000G people (or an absolute prefix)
+  consistency_filter: false  # true: z-vs-LD check per window (r/R/module_windows.R; on in config/run_main_models.yaml)

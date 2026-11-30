@@ -1,0 +1,33 @@
+# Cross-language test config: the three default models (hidden = main; encode, kosoy) + the SuSiE-RSS "finemap" model and
+# the held-out runner, on ONE window folder in the language-neutral exchange format (written by gen_fixtures.R from a
+# seed). Both languages read it, so the inputs are identical; initial values are identical too (R's RNG is ported).
+# paths.window_exchange, paths.root and states.theta_family_map are set by the runners (run_r.R, run_py.py).
+name: cross
+include:
+  - pkg:config/modules/engine/gaussian_em.yaml
+  - pkg:config/modules/benchmark/default.yaml
+variants:
+  source: exchange
+window:
+  half_bp: 2000
+likelihood: {z_scale: correlation}
+fit: {max_iter: 15}
+label_sources:
+  kosoy: {table: cres, id_column: peak, column: annotationSimple}
+models:
+  hidden:
+    include: [pkg:config/modules/cre/hidden.yaml]
+    states: {K: 3}
+    scale: {covariates: [openness, resid_sd, log_J, in_peak_share]}
+    prior: {covariates: [openness, log_J, log1p_motif_sites], include_labels: false}
+  encode:                       # also exercises TFClass-family pooling of theta (map written by gen_fixtures.R)
+    include: [pkg:config/modules/cre/labels_encode.yaml]
+    states: {theta_family_sd: 0.05}
+    scale: {covariates: [openness, label]}
+    prior: {covariates: [openness], include_labels: true}
+  kosoy:                        # also exercises the prior-variance cap
+    include: [pkg:config/modules/cre/labels_kosoy.yaml]
+    likelihood: {sigma2_cap: 0.05}
+    scale: {covariates: [openness, label]}
+    prior: {covariates: [openness], include_labels: true}
+heldout: {chrs: [chr2, chr3], B: 200}

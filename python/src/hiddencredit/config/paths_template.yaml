@@ -1,0 +1,32 @@
+# paths_template.yaml -- every input and output path of the pipeline. Copy, fill in, and pass with
+#   --paths my_paths.yaml   (or export CRE_MODEL_PATHS=my_paths.yaml)
+# Relative paths resolve against `root`. Leave unused entries empty. See docs/inputs.md for how to obtain each input.
+paths:
+  root: "."
+  output: output                       # work/, fits/, table/, figure/ are created inside
+  python: python3                      # only for the OPTIONAL motif scan: an interpreter with `pip install hiddenCREdit[scan]`
+  # ---- module 1 (motif)
+  genome_fasta:                        # hg38 FASTA, indexed (.fai)
+  peaks:                               # parquet: peak_id, chrom, start, end, centre (Kosoy ATAC peaks)
+  variant_alleles:                     # parquet: variant_id, chrom, pos, ref, alt, ref_match (Kosoy-tested variants, hg38 REF/ALT)
+  motif_list:                          # your motif list TSV (needed only to run the optional scan; none is bundled: it is data)
+  homer_known_motifs:                  # HOMER's known.motifs file (motif.v1 has HOMER rows)
+  motif_work:                          # default <output>/motif/work
+  motif_table:                         # default <output>/motif/table
+  rna_voom:                            # optional: Kosoy voom RNA .RDa (TF expression diagnostic)
+  # ---- module 2 (LD)
+  ld_work:                             # holds <ld.genotypes>.{bed,bim,fam}; default <output>/ld/work
+  psam:                                # 1000 Genomes .psam (superpopulation per person)
+  kosoy_caqtl_dir:                     # Kosoy microglia caQTL files combined_results_chr<N>_sorted.gz (LD calibration)
+  # ---- module 3 (windows) and module 4 (CRE table)
+  kosoy_tests:                         # parquet: variant_id, chrom, pos, peak_id, z, offset_bp (every test within +-2 kb)
+  legacy_model_snps:                   # optional TSV: the original (pre-model.v1) model's variants: module 2 LD calibration windows; in-peak check
+  cres:                                # TSV: peak, chrom, start, end, centre, label_ENCODE, median_log2cpm
+  kosoy_resid:                         # Kosoy residualized ATAC .RDa (residual SD per peak)
+  kosoy_peakinfo:                      # PeakInfoDetailed_210832_OCRs.csv (Kosoy label annotationSimple, distanceToTSS)
+  motif_hits:                          # motif.method hits_map: per-SNP motif hit table
+  motif_group_map:                     # motif.method hits_map: motif_id -> tf_group
+  motif_peak_sites:                    # optional (hits_map): peak_id, tf_group, n
+  # ---- module 6 (benchmark)
+  kosoy_finemap:                       # Kosoy released fine-mapping text file
+  kosoy_variants:                      # parquet: snp (rsID), chrom, pos, a1, a2 (positions of Kosoy's variants)

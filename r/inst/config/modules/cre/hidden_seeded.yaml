@@ -1,0 +1,44 @@
+# MODULE 4 (CRE setting) -- model "hidden", label-seeded (2026-11-25). K hidden states that differ by WHICH TF groups
+# matter, never by overall size:
+#   - equal total variance over the TF groups, enforced exactly (cm_w fix 2026-11-25; tested in test-hidden-states.R);
+#   - shared_nontf_w: SNPs in no word / in a non-expressed protein's word get one w for all states (outside the budget),
+#     so no state can make "every variant big";
+#   - openness and log_J may move a CRE between "no local effect" and "local effect", but not between states
+#     (prior.tied_covariates); the CRE's overall effect size comes from the scale covariates only;
+#   - states 1-5 start from ENCODE's 5 groups (prior_labels, start_prior_strength 3 = a soft hint through the ENCODE label
+#     one-hot in the state prior); state 6 starts free. The data can move CREs between states and refine a group;
+#   - theta and log w of each state are pulled gently toward the across-state average (as in the labels models), so
+#     small states stay stable.
+# Tier alarm in summary.tsv: tier_budget_ratio (must be 1), tier_max_rho_openness / _max_abs_z / _local_h2, and
+# scale_tier.tsv. K = 6 now; K = 8 / 10 (raw ENCODE classes, + 2 TF-program states) later (next-steps.md).
+states:
+  mode: programs
+  label_source: encode
+  semi_supervised: true          # the ENCODE label is a covariate of the state prior (soft hint), not the state itself
+  K: 6
+  ref_class: flank_nomotif
+  equal_total_variance: true
+  shared_nontf_w: true
+  theta_on: true
+  theta_shrink_sd: 0.05
+  logw_shrink_sd: 0.5
+  informative_seeds: 2           # seeds 1-2 use the label starts below (seed 2 jittered); seeds 3+ start random
+  start_fold: 4
+  start_jitter_sd: 0.3
+  random_sd: 0.7
+  start_prior_strength: 3
+  starts:
+    - {name: promoter, prior_labels: [Promoter]}
+    - {name: enhancer, prior_labels: [Enhancer]}
+    - {name: ctcf, prior_labels: [CTCF_bound]}
+    - {name: other_open, prior_labels: [Other_open]}
+    - {name: unlabeled, prior_labels: [Unlabeled]}
+  scale_tier_tol: 2
+scale:
+  covariates: [openness, resid_sd, log_J, in_peak_share]   # overall effect size: CRE measurements only
+  ridge: 1.0e-3
+prior:
+  covariates: [openness, log_J]
+  tied_covariates: [openness, log_J]                        # null vs non-null only; not between states
+  include_labels: true                                      # ENCODE label one-hot: the soft hint for the seeded states
+  ridge: 1.0e-3

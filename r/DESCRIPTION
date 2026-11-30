@@ -1,0 +1,37 @@
+Package: hiddenCREdit
+Type: Package
+Title: Hidden CRE States for caQTL Fine-Mapping with a TF-Informed Prior
+Version: 1.0.0
+Authors@R: c(
+    person("David", "Hong", role = c("aut", "cre"), email = "shong852@bu.edu"))
+Description: Fine-maps chromatin-accessibility QTL (caQTL) summary statistics of
+    cis-regulatory elements (CREs) with an RSS likelihood, a borrowed LD
+    reference and a transcription-factor-informed prior on the effects. The
+    model (model.v1) is a Gaussian EM; CRE settings without labels, with known
+    CRE labels, or with hidden CRE states are compared on held-out
+    chromosomes. The pipeline has
+    six swappable modules (motif data, LD, cis-caQTL windows, CRE setting,
+    effect engine, outputs), each chosen by name in one YAML config. Engines:
+    the Gaussian EM (model.v1) and SuSiE-RSS. A Python version with
+    the same behaviour lives in the same repository.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Depends: R (>= 4.4.0)
+Imports:
+    data.table,
+    yaml,
+    parallel,
+    stats,
+    utils,
+    tools
+Suggests:
+    arrow,
+    tidyselect,
+    writexl,
+    readxl,
+    susieR (>= 0.14.2),
+    ggplot2,
+    testthat (>= 3.0.0)
+Config/testthat/edition: 3
+Roxygen: list(markdown = FALSE)
+RoxygenNote: 7.3.3

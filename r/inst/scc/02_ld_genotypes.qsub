@@ -1,0 +1,26 @@
+#!/bin/bash -l
+#$ -P cepinet
+#$ -N cqem_ldgeno
+#$ -pe omp 4
+#$ -l mem_per_core=8G
+#$ -l h_rt=4:00:00
+#$ -j y
+#$ -o /projectnb/cepinet/users/shong852/github/hiddenCREdit/output/log/
+# EXAMPLE for the BU SCC (David's paths). Edit -P, -o, REPO and PATHS for your own account. Make the log folder first.
+# Module 2: 1000 Genomes genotypes (unrelated people, all superpopulations) of the window variants, PLINK 1 bed.
+#   Run r/scripts/02_ld.R --step prepare first (writes ranges_all.txt and keep_unrelated.txt to paths.ld_work).
+#   qsub -v WORK=<paths.ld_work> r/inst/scc/02_ld_genotypes.qsub          (all autosomes -> WORK/geno_all)
+#   qsub -v WORK=<paths.ld_work>,CHR=22 r/inst/scc/02_ld_genotypes.qsub   (one chromosome -> WORK/geno_chr22)
+module load plink2/alpha28Feb2026
+set -e
+G=/projectnb/cepinet/data/genotype/1000G_GRCh38_All
+W=${WORK:?pass -v WORK=<ld work folder>}
+if [ -n "${CHR:-}" ]; then
+  awk -v c="$CHR" '$1==c' $W/ranges_all.txt > $W/ranges_chr${CHR}.txt; RANGES=$W/ranges_chr${CHR}.txt; OUT=$W/geno_chr${CHR}
+else
+  RANGES=$W/ranges_all.txt; OUT=$W/geno_all
+fi
+plink2 --pgen $G/all_hg38_rs.pgen --pvar $G/all_hg38_rs.pvar.zst --psam $G/all_hg38_rs.psam \
+  --keep $W/keep_unrelated.txt --extract bed1 $RANGES --snps-only just-acgt --max-alleles 2 --autosome \
+  --threads 4 --memory 28000 --make-bed --out $OUT
+echo "end $(date)"
