@@ -42,14 +42,14 @@ It learns, from all switches at once, how much each group of TF words (a "TF gro
 - **Correlation scale** (default, `likelihood.z_scale: correlation`): z is replaced by z* = √n z / √(n − 2 + z²) = √n × the marginal correlation. Strong caQTLs (|z| 15–19) then no longer imply β ≈ 2. Held-out log-likelihoods are also reported on the z scale (`loglik_z`, with the log-Jacobian), so z- and correlation-scale fits compare.
 
 ### Prior (engine `gaussian_em` = model.v1)
-- State Z_r = 0: no local genetic control (β = 0).
+- State H_r = 0: no local genetic control (β = 0).
 - Non-null state, parameter row p: β_rj ~ N(θ[p, g(c_j)] δ_j, σ²_rj) (g = TF group), with **σ²_rj = s_r · w[p, c_j]**, **log s_r = γ′x_r**, and w[p, flank_nomotif] = 1.
   - s_r carries the CRE's overall effect scale; w is relative composition. States can therefore differ only in which classes carry effects (and in θ), not in overall size.
 - **CRE setting (module 4).** The main run (`config/run_main_models.yaml`) fits these settings on one window file and compares them on held-out chromosomes against `none`:
-  - **`none` (baseline):** one non-null state; only null vs non-null is hidden: P(Z_r ≠ 0) = logistic(x′a).
+  - **`none` (baseline):** one non-null state; only null vs non-null is hidden: P(H_r ≠ 0) = logistic(x′a).
   - **`encode` (labels mode):** p = the CRE's observed ENCODE group (Promoter, Enhancer, CTCF_bound, Other_open, Unlabeled). Ridge shrinkage toward shared values (θ SD 0.05, log w SD 0.5). Equal total variance across labels; non-TF classes share one w across labels (`states.shared_nontf_w`).
   - **`kosoy` (labels mode):** the same, with Kosoy's ChIPseeker `annotationSimple` collapsed to Promoter (incl. 5′ UTR), Intron, Other_genic (Exon, 3′ UTR, Downstream), Distal_intergenic. These are positions relative to genes, not functional states.
-  - **Hidden states (programs mode, `config/modules/cre/hidden_seeded.yaml`):** K hidden CRE states (K = 6) plus the null state; P(Z_r = k) = softmax_k(x′a_k). How CREs are divided into states:
+  - **Hidden states (programs mode, `config/modules/cre/hidden_seeded.yaml`):** K hidden CRE states (K = 6) plus the null state; P(H_r = k) = softmax_k(x′a_k). How CREs are divided into states:
     - E-step: every CRE gets a probability for each state, from how well each state's effect pattern explains its z (and from the state prior);
     - M-step: each state's pattern (θ, w) is re-learned from the CREs weighted by those probabilities;
     - **rules on the states:** every state has exactly the same TF budget Σ_{c ∈ TF groups} n_c w[k, c] = T (T shared, estimated), with w ∈ [w_min, w_max] enforced inside the constrained solve (`cm_w`, active set); non-TF classes (other_motif, peak_nomotif) share one w for all states (`states.shared_nontf_w`), and w[k, flank_nomotif] = 1; openness and log J enter the state prior **tied** across non-null states (`prior.tied_covariates`), so they move a CRE between null and non-null, not between states; θ and log w are pulled toward the across-state mean (SD 0.05, 0.5);

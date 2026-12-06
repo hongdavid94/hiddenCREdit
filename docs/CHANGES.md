@@ -1,5 +1,7 @@
 # Changes
 
+2026-12-06 notation: hidden CRE state Z_r renamed H_r (docs and comments only)
+
 ## 1.0.1 (2026-11-30): every output from the pipeline itself
 
 - **Held-out folds as output splits.** `run_models.R --steps outputs --split ho_<chr>` writes the tables of one fold to

@@ -11,15 +11,15 @@
 #   CRE table: label (the model's label source), openness, resid_sd, J, in_peak_share, n_motif_sites.
 #
 # MODEL
-#   state       Z_r = 0 (no local genetic control) or a non-null state.
+#   state       H_r = 0 (no local genetic control) or a non-null state.
 #               [v2] states = labels   (Option 1): the non-null state's parameters are those of the CRE's OBSERVED
 #                                       label l_r (5 ENCODE groups); only null vs non-null is hidden.
-#                                       P(Z_r != 0) = logistic(x_prior_r' a).
-#                    states = programs (Option 3): K hidden programs; P(Z_r = k) = softmax_k(x_prior_r' a_k), a_0 = 0;
+#                                       P(H_r != 0) = logistic(x_prior_r' a).
+#                    states = programs (Option 3): K hidden programs; P(H_r = k) = softmax_k(x_prior_r' a_k), a_0 = 0;
 #                                       x_prior may hold the label one-hot (semi-supervised).
 #                    states = none      : one non-null state (K = 1, no labels): the baseline.
 #               In code, p = the "parameter row" of a non-null state: l_r (labels) or k (programs).
-#   effects     beta_rj | non-null, row p ~ N( theta[p, c_j] * delta_j ,  sigma2_rj )        (beta = 0 if Z_r = 0)
+#   effects     beta_rj | non-null, row p ~ N( theta[p, c_j] * delta_j ,  sigma2_rj )        (beta = 0 if H_r = 0)
 #               [v2] sigma2_rj = s_r * w[p, c_j],   log s_r = gamma' x_scale_r
 #                    s_r carries the CRE's overall effect scale (openness, residual SD, J, in-peak share);
 #                    w[p, c] is a RELATIVE weight with w[p, ref_class] = 1 (ref_class = flank_nomotif), so states
