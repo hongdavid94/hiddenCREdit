@@ -7,6 +7,8 @@
   `pipeline_overview.png`; the module table maps figure letters to module numbers; version 1.0.1; the held-out results
   of the main run (semisup6 now on all five folds, hidden6 on chr22); install lines name `hongdavid94/hiddenCREdit`.
 - docs/running.md: what the main run on disk contains and how its second launch was made.
+- README: the outdated detailed pipeline diagram is removed; the old figures (`pipeline_overview.*`, `pipeline_detailed.*`)
+  are deleted from `docs/figures/`.
 - docs/model.md: held-out status updated; "hide two chromosomes" corrected to the five single-chromosome folds.
 
 ## 1.0.1 (2026-11-30): every output from the pipeline itself

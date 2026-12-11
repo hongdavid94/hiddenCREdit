@@ -82,8 +82,6 @@ Results land in `output/quickstart/table/quickstart_sim/`.
 
 ## Detailed
 
-![The pipeline in detail](docs/figures/pipeline_detailed.png)
-
 | # | Figure | Module | What it does | Swap with | Default | Status |
 |---|---|---|---|---|---|---|
 | 1 | B | Motif → per-SNP data | each variant's TF group and motif-score change δ | `motif.method` (`hits_map` = any hit table + map), `motif.cutoff` | motif.v1 scan, FPR 1e-5 | done (scan outputs `*_motifv1.*`) |
