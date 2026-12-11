@@ -21,7 +21,7 @@ It learns, from all switches at once, how much each group of TF words (a "TF gro
 
 **Kinds of switches.** Promoters (switches right at a gene start), enhancers (further away) and CTCF sites (structural anchors) may use different TFs. The model can therefore be fitted with switches sorted into kinds: by known labels (ENCODE's classes, or Kosoy's position relative to genes), or by hidden kinds that the model learns itself. The kinds may differ only in *which* TFs matter, never in *how big* the effects are; how big is explained separately, by facts we know about each switch (such as how open it is). The baseline sorts no switch into any kind. **So far, no sorting predicts hidden chromosomes better than the baseline** (at 93 donors).
 
-**How we check it.** We hide two chromosomes while fitting and test how well the model predicts them. We also compare it with simple rules that need no model, such as "the letter with the strongest score", and with other methods (SuSiE, Kosoy's own fine-mapping). A model that cannot beat the simple rules is not yet useful.
+**How we check it.** We hide one chromosome while fitting and test how well the model predicts it, five times over (chr22, chr16, chr11, chr6, chr1). We also compare it with simple rules that need no model, such as "the letter with the strongest score", and with other methods (SuSiE, Kosoy's own fine-mapping). A model that cannot beat the simple rules is not yet useful.
 
 ## For a bioinformatician
 
@@ -92,5 +92,5 @@ It learns, from all switches at once, how much each group of TF words (a "TF gro
 ### Known limits
 - Borrowed LD: even the best mixture leaves a heavy null tail (2.6% of null vectors at p < 0.001, 0.1% expected). An LD-consistency filter (`ld.consistency_filter`) removes, before fitting, the variants whose z contradicts a near-copy (|R| ≥ 0.9, z gap ≥ 3), after first restoring the sign of strand-ambiguous variants that our allele alignment flipped when that resolves the contradiction. It removes clear contradictions only; small LD errors everywhere are handled by λ (0.01 as sensitivity).
 - The correlation scale fixes the mean of strong effects, not their smaller sampling variance.
-- Few CREs carry clear TF-word signal (3.6% have a TF-group variant with |z| ≥ 3), so CRE-level states have little to learn from; in the main run, label models fit training data better but predict held-out data worse than `none`, and `semisup6` collapsed (69% of CREs in one state).
+- Few CREs carry clear TF-word signal (3.6% have a TF-group variant with |z| ≥ 3), so CRE-level states have little to learn from; in the main run, label models fit training data better but predict held-out data worse than `none` (no fold better; kosoy clearly worse on chr11, chr6 and chr1), `semisup6` collapsed (66–69% of CREs in its enhancer-seeded state on every fold) and is no better than `none` on any fold, and `hidden6` beats `none` on chr22 (+8.8 log-likelihood, 95% interval 3.5 to 14.8), its only fold so far, from one random start without the start screen.
 - Only 19% of Kosoy's top fine-mapped variants lie within ±2 kb of the peak centre (val01). The window size is a setting for later.

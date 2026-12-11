@@ -38,6 +38,20 @@ STAGES=outputs,heldout,handover bash r/inst/scc/run_main.sh     # tables only, f
 
 Settings (environment): `STAGES`, `FOLDS`, `MODELS`, `SEEDS_<model>`, `FOLDS_<model>`, `DEPENDS`, `TAG`, `ENG`, `AFTER`, `CONFIG`, `PATHS` (see the script header). `hidden6` is not in the default `MODELS`: it needs a start screen first (`hidden6screen`, seeds 1–5, 40 iterations; then the full fit from the best seed), about 465 core-hours per fold.
 
+**What the main run on disk contains** (fits listed in the newest `YYYYMMDD_model-version-catalog.md` of the project
+folder). It was made in two launches, plus the renamed development fits:
+1. none / encode / kosoy on all five folds and semisup6 seeds 1, 2 on chr22 and chr16: the launcher defaults (fitted
+   2026-11-26 to 11-29 as run `v5f`, same data and code, renamed 2026-11-30; `RENAMED.txt` in each fit folder).
+2. semisup6 seed 1 on chr11, chr6 and chr1, and hidden6 seed 1 on chr22 from a single random start (**without** the
+   start screen), launched 2026-11-30 from a worktree pinned to commit 5beecca (jobs 9037172–9037182):
+   ```bash
+   STAGES=fit,outputs,heldout,handover MODELS=semisup6,hidden6 SEEDS_semisup6=1 \
+     FOLDS_semisup6=chr11:chr6:chr1 FOLDS_hidden6=chr22 bash r/inst/scc/run_main.sh
+   ```
+   Wall-clock with 8 cores: semisup6 23–43 h per fold, hidden6 26 h.
+
+hidden6 on chr16, chr11, chr6 and chr1, and the start screen, are not run yet.
+
 The same without SGE, one step at a time:
 ```bash
 Rscript r/scripts/run_models.R --config config/run_main_models.yaml --paths <paths.yaml> --steps fit --model encode --split ho_chr22

@@ -2,6 +2,13 @@
 
 2026-12-06 notation: hidden CRE state Z_r renamed H_r (docs and comments only)
 
+2026-12-10 docs only (no code change; every main-run fit was made with 1.0.1, commit 5beecca):
+- README: the model-overview figure with modules A–H (`docs/figures/figure1-model-overview.jpg`) replaces
+  `pipeline_overview.png`; the module table maps figure letters to module numbers; version 1.0.1; the held-out results
+  of the main run (semisup6 now on all five folds, hidden6 on chr22); install lines name `hongdavid94/hiddenCREdit`.
+- docs/running.md: what the main run on disk contains and how its second launch was made.
+- docs/model.md: held-out status updated; "hide two chromosomes" corrected to the five single-chromosome folds.
+
 ## 1.0.1 (2026-11-30): every output from the pipeline itself
 
 - **Held-out folds as output splits.** `run_models.R --steps outputs --split ho_<chr>` writes the tables of one fold to
